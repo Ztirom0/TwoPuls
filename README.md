@@ -1,8 +1,20 @@
-# Doppelpuls 0.5
+# Doppelpuls 0.6
 
 Kooperatives Horrorspiel für zwei Personen unter Windows x64. Der Host steuert mit WASD und sprintet mit Strg oder L3. Der Gast schaut mit der Maus. Beide drücken die Leertaste für einen Sprung, halten Shift zum Rutschen und bestätigen Handaktionen mit derselben Maustaste. Bis die zweite Person antwortet, zählt der letzte eigene Klick. Das Zeitfenster läuft ab der ersten Eingabe.
 
 Die Flucht beginnt beim Transporter im Wald und führt durch das Werk 07 bis zum Werkschutz. Auf der Forststraße stürzen drei Bäume über den Weg. An einer von zwei Gabelungen kann das Wesen euch den Weg abschneiden. Dreht um und wechselt den Weg. Die Musik folgt dem Abstand zum Verfolger. Hat das Wesen euch eingeholt, könnt ihr euch nicht mehr befreien.
+
+## Werk 07
+
+An der Werkspforte könnt ihr euch in Ruhe umsehen. Das Wachbuch liegt am Empfang. Geht den Spuren der Nachtschicht nach, um euch Zugang zur Kranhalle zu verschaffen. Dort folgt euch das Wesen um die Ecken. Sprecht euch an den Abzweigungen ab. Im Negativlager müsst ihr den Rückweg durch die Regale finden, während einer von euch den Verfolger im Licht hält.
+
+Der Host misst den Abstand zwischen den Eingaben. Die Zeitfenster sind in Millisekunden angegeben.
+
+| Schwierigkeit | Hände | Sprung | Shotgun |
+| --- | ---: | ---: | ---: |
+| Entspannt | 1500 | 450 | 750 |
+| Normal | 1100 | 230 | 480 |
+| Albtraum | 700 | 140 | 300 |
 
 ## Spielen
 
@@ -34,4 +46,4 @@ godot --headless -s tests/network_test.gd -- --test --offline --host
 godot --headless -s tests/network_test.gd -- --test --offline --guest
 ```
 
-Dieser Test nutzt zwei Prozesse und ENet auf 127.0.0.1, Port 29871. Er prüft unter anderem die Rollentrennung, Sprint und Ausdauer, Klickkorrekturen beider Rollen, Klickkonflikte, Sprünge, zeitversetztes Halten und Loslassen von Shift, Pausen, Checkpoints, Schwierigkeit, den Frontalangriff an der Weggabelung, Abschnittswechsel und das Shotgun-Finale. Für eine Prüfung des Steam-Transports sind zwei Steam-Konten erforderlich.
+Dieser Test nutzt zwei Prozesse und ENet auf 127.0.0.1, Port 29871. Er prüft unter anderem die Rollentrennung, Sprint und Ausdauer, Klickkorrekturen beider Rollen, Klickkonflikte, Sprünge, zeitversetztes Halten und Loslassen von Shift, Pausen, Checkpoints, Schwierigkeit, den Frontalangriff an der Weggabelung, das gemeinsame Lesen des Wachbuchs, Zustandswechsel in der Kranhalle und im Negativlager sowie das Shotgun-Finale. Für eine Prüfung des Steam-Transports sind zwei Steam-Konten erforderlich.

@@ -108,19 +108,24 @@ func run():
 	g._launch(1)
 	for i in 900:g._simulate(.033)
 	check(g.safe and not g.active and g.screen=="play","safe during exploration")
-	g.pos=Vector3(5.,0,10.)
-	g.yaw=-PI/2
+	check(g.room and g.packet_size==59,"intake state sync")
+	g._press(0,3)
+	g._press(1,3)
+	check(g.jumps==0,"quiet exploration")
+	g._launch(3)
+	g.pos=Vector3(-5.,0,10.)
+	g.yaw=PI/2
 	check(g._focus()==7,"flare position")
 	g._press(0,1)
 	g._press(1,1)
 	check(g.flare,"flare picked up")
-	g.pos=Vector3(-5.,0,10.)
-	g.yaw=PI/2
+	g.pos=Vector3(5.,0,10.)
+	g.yaw=-PI/2
 	g._press(0,1)
 	g._press(1,2)
 	check(g.safe and not g.active,"conflict at breaker")
-	g._press(0,1)
-	g._press(1,1)
+	g._press(0,2)
+	g._press(1,2)
 	check(not g.safe and g.active,"lever starts chase")
 	var hp:int=g.vitality
 	check(g.scare>0 and g._focus()==0,"scripted shock has no prompt")
@@ -263,7 +268,12 @@ func run():
 	check(slope>.3 and slope<1. and absf(hunt.fallen[0].rotation.z-PI*.5)<.01,"fall and settle")
 	g._launch(0)
 	check(g.world.hunt.starts[0]==-1. and absf(g.world.hunt.fallen[0].rotation.z)<.001,"fresh trees after retry")
-	for index in 4:
+	for d in [-32.,-19.,-12.,4.,8.,33.,36.,52.,64.]:
+		g.pos=g.world.trail(d)
+		g.next_echo=0.
+		g._dread(.06)
+		check(g.landing==0 and g.scare==0 and g.chill==0 and g.lightning==0,"quiet gatehouse %s"%d)
+	for index in [0,2,3]:
 		g._launch(index)
 		g.safe=false
 		g.powered=10.
@@ -291,24 +301,69 @@ func run():
 				check(g.ducked and -g.pos.z>=shift,"duct climb")
 				g.ducked=false
 		await process_frame
-	g._launch(1,92.)
-	var x:float=g.pos.x
-	g._move(.05)
-	check(g.pos.x<x-.1,"conveyor pulls left")
-	g.movement=Vector2.RIGHT
-	g._move(.05)
-	check(g.pos.x>x,"countersteer on conveyor")
-	g._jump()
+	g._launch(5)
+	g.movement=Vector2.UP
+	g.sprint_held=true
+	for i in 990:
+		if g.screen!="play":break
+		g._simulate(1./60.)
+	check(g.screen=="kill","sprinting straight into a dead end lets the hunter catch up")
+	for route in 4:
+		var driver:=preload("res://tests/manhunt_driver.gd").new()
+		driver.bypass_a=bool(route&1)
+		driver.bypass_b=bool(route&2)
+		g._launch(5)
+		var delta:float=1./[30.,45.,60.,90.][route]
+		for frame in int(135./delta):
+			driver.tick(g,delta)
+			g._simulate(delta)
+			if g.curtain>0 or g.screen!="play":break
+		check(g.curtain>0 and g.checkpoint_m==1. and g.screen=="play","crane route %d"%route)
+	g._launch(5,1.)
+	check(g.safe and not g.active,"closed fire door at crane checkpoint")
+	g._launch(6)
+	g.movement=Vector2.UP
+	for frame in 190:g._simulate(.02)
+	check(g.pos.z> -3.52 and g.curtain==0 and g.safe,"lift is shut before restoring pressure")
+	g._launch(6,1.)
+	g.pos=Vector3(0.,0.,-33.)
+	g.monster=Vector3(0.,0.,-39.)
+	g.yaw=0.
+	g.pitch=0.
 	g.movement=Vector2.ZERO
-	x=g.pos.x
-	g._move(.05)
-	check(is_equal_approx(g.pos.x,x),"airborne over conveyor")
+	for frame in 60:g._simulate(1./60.)
+	check(g.stun>0 and absf(g.monster.z+39.)<.01,"flashlight holds the creature")
+	g.yaw=PI
+	for frame in 42:g._simulate(1./60.)
+	check(g.stun==0 and g.monster.z> -38.,"pursuit resumes in darkness")
+	g.pos=Vector3(1.,0.,-38.)
+	g.monster=Vector3(5.,0.,-38.)
+	g.yaw=-PI/2
+	g._simulate(.02)
+	check(g.stun==0,"no light through archive walls")
+	g.yaw=PI
+	for frame in 136:g._simulate(1./60.)
+	check(g.screen=="play" and g.stun>0 and g.monster.z> -34.,"the creature stops on entering the beam around the corner")
+	g.pitch=1.24
+	for frame in 240:
+		if g.screen!="play":break
+		g._simulate(1./60.)
+	check(g.screen=="kill","the hunter finds its way around solid shelves")
+	g._launch(0)
+	g._scare(.47)
+	for i in 42:g._simulate(.02)
+	g._scare(.47)
+	check(g.scare==0,"no stacked hauntings")
 	for level in 3:
 		g.difficulty=level
-		check(g.window_ms(3)==[1250,850,490][level],"jump timing")
+		check(g.window_ms(3)==[450,230,140][level],"jump timing")
+		for delay in [g.window_ms(3),g.window_ms(3)+1]:
+			c.clear()
+			c.press(0,3,8,50,g.window_ms(3))
+			check(c.press(1,3,8,50+delay,g.window_ms(3))==(3 if delay<=g.window_ms(3) else 0),"jump boundary %d"%delay)
 		check(g.window_ms(1)==[1500,1100,700][level],"action timing")
 	g.difficulty=1
-	g._launch(5)
+	g._launch(12)
 	var w=g.world
 	g.pos=Vector3(w.platforms[0][3].position.x,0,-w.platforms[0][1]+.3)
 	g.movement=Vector2.UP
@@ -325,7 +380,7 @@ func run():
 		if g.screen=="play":g._simulate(.016)
 	check(g.vitality==0 and g.screen=="dead" and g.fall_death,"long fall is lethal")
 	g.command("continue")
-	check(g.vitality==100 and g.deck==5,"fall restart")
+	check(g.vitality==100 and g.deck==12,"fall restart")
 	g._launch(4)
 	g.pos=g.world.trail(7.)
 	g.pitch=-.21

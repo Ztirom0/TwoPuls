@@ -1,9 +1,9 @@
 DOPPELPULS   /   DIE FLUCHT
-Ein Horrorspiel für zwei Personen • Windows 64 Bit • Testversion 0.5
+Ein Horrorspiel für zwei Personen • Windows 64 Bit • Testversion 0.6
 
 03:17 Uhr. Der Transporter liegt im Graben. Etwas knackt zwischen den Bäumen.
 Durch den Regen seht ihr die Lichter einer alten Fabrik. Ihr habt einen Körper,
-zwei Stimmen und genau einen Weg aus dem Wald.
+zwei Stimmen und keine Ahnung, was euch folgt.
 
 ÜBER STEAM AUF ZWEI PCS
 1. Auf beiden PCs dieselbe ZIP vollständig entpacken. Alle Dateien zusammenlassen.
@@ -40,7 +40,7 @@ Auf der Forststraße teilen sich die Wege. Wenn das Wesen vor euch steht,
 müsst ihr zurück zur Abzweigung und auf den anderen Weg wechseln.
 
 SPRINGEN UND RUTSCHEN
-• Beide drücken die Leertaste kurz nacheinander. Der zweite Tastendruck
+• Beide drücken die Leertaste fast gleichzeitig. Der zweite Tastendruck
   löst den Sprung aus. Plant bei größeren Lücken einen Anlauf ein.
 • Beide halten Shift gedrückt. Es ist egal, wer zuerst drückt oder wie
   viel Zeit bis zur zweiten Person vergeht. Lässt eine Person los, endet
@@ -53,14 +53,16 @@ HÄNDE
   unten zeigen, wer schon gedrückt hat. Verschiedene Klicks heben sich auf.
 • Solange die Antwort aussteht, könnt ihr eure Wahl ändern. Wer links und
   dann rechts klickt, hat rechts gewählt. Die Zeit läuft ab dem ersten Klick.
-• Im Wald und in der Fabrik öffnet ihr das Ausgangstor mit zwei Rechtsklicks.
+• Am Waldtor klicken beide rechts. An der Werkspforte könnt ihr Bücher
+  lesen und persönliche Gegenstände untersuchen. Schaut die Dinge dafür
+  aus der Nähe an. Ein erneuter gemeinsamer Klick legt ein Dokument weg.
 
 SCHWIERIGKEIT
 Der Host misst den Abstand zwischen den Eingaben in Millisekunden.
                       Hände      Sprung     Shotgun
-Entspannt             1500       1250         750
-Normal                1100        850         480
-Albtraum               700        490         300
+Entspannt             1500        450         750
+Normal                1100        230         480
+Albtraum               700        140         300
 Die Schwierigkeit verändert auch das Tempo des Verfolgers.
 Für das Halten von Shift gibt es auf keiner Stufe ein Zeitlimit.
 
@@ -73,16 +75,20 @@ An einigen Abschnittsenden bekommt ihr bis zu 15 Punkte zurück. Nach
 einem Neustart habt ihr wieder 100.
 
 ATEMPAUSEN
-Im Presswerk und in der Gießerei bleibt ihr sicher, bis ihr zusammen den
-Hauptschalter oder die Kühlpumpe betätigt. Schaut euch vorher um. Die rote
-Notfackel zündet einmal automatisch, kurz bevor euch das Wesen erreicht.
+Die Werkspforte ist sicher. Schaut euch ohne Zeitdruck um und folgt den
+Spuren der Nachtschicht. Das Wachbuch am Empfang ist ein guter Anfang.
+In der Gießerei bleibt ihr sicher, bis ihr die Kühlpumpe betätigt. Dort
+gibt es eine Notfackel, die bei Gefahr einmal automatisch zündet.
 Im ersten Lüftungsschacht könnt ihr bis zum Absprung verschnaufen.
 Im Werkschutz endet die Ruhe, sobald ihr die Shotgun aufhebt.
 
 HINWEISE FÜR SPÄTER
-• Im Presswerk zieht euch das Querband nach links. Steuert gegen.
-• In der Kranhalle die nächste Last vor dem Sprung ins Visier nehmen.
-• Im Lager sind Scherben laut. Geht tief und bleibt bei Gefahr still.
+• In der Kranhalle gibt es Abkürzungen. Sagt Kurven früh an. Unter den
+  halb geschlossenen Rolltoren müsst ihr euch gemeinsam ducken.
+• Im Negativlager führt euch der Weg zurück zum Aufzug. Merkt euch die
+  Gänge. Achtet auf die Schrift an der Wand im Druckraum.
+• Auf der Hängebühne die nächste Last vor dem Sprung ins Visier nehmen.
+• Im Containerhof sind Scherben laut. Bleibt bei Gefahr still und geduckt.
 • Im Pumpwerk gemeinsam links paddeln, dann gemeinsam rechts. Der Körper
   steuert gegen die Strömung. Der Blick behält die Durchfahrt im Auge.
 • Im Kühlhaus mit links die vereiste Maske abwischen.
@@ -96,7 +102,7 @@ HINWEISE FÜR SPÄTER
 FINALE
 Nehmt die Shotgun gemeinsam mit rechts. Spieler 1 hält Abstand. Spieler 2
 zielt auf Kopf oder Brust. Beide links schießen, beide rechts laden nach.
-Die Shotgun hat das kürzeste Zeitfenster eurer Schwierigkeitsstufe.
+Für die Shotgun habt ihr weniger Zeit als für normale Handgriffe.
 Nach einem Treffer wechselt das Wesen die Seite. Drei Treffer beenden die Jagd.
 
 CHECKPOINTS
@@ -130,5 +136,5 @@ TECHNIK UND CREDITS
 Godot 4.5.2, GodotSteam 4.24, Steamworks, Barlow Condensed und IBM Plex Mono.
 Die Lizenztexte liegen im Spielordner. Die Kulisse, Figuren und Effekte
 wurden für Doppelpuls gestaltet. Die Jagdmusik und Aufnahmen für Umgebung,
-Schritte, Baumsturz, Donner, Schrei und Atem wurden mit Sound erzeugt und
+Schritte, Baumsturz, Donner, Telefon, Schreie und Atem wurden mit Sound erzeugt und
 für das Spiel bearbeitet.

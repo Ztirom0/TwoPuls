@@ -243,8 +243,7 @@ func _menu():
 			else:
 				lines=["",""]
 			for i in lines.size(): txt(x,316+i*34,lines[i],19,PAPER)
-			txt(x,424,"NEUSTARTS   %d      ZEIT   %02d:%02d" % [g.retries,int(g.elapsed/60),int(g.elapsed)%60],17,ICE)
-			txt(x,462,"SYNCHRON   %d      ABBRÜCHE   %d" % [g.matches,g.clashes],16,PAPER)
+			txt(x,424,"FLUCHTZEIT   %02d:%02d" % [int(g.elapsed/60),int(g.elapsed)%60],17,ICE)
 			if g.mode=="guest": txt(x,497,"Wartet auf den Host …",18,MUTE)
 			top=520
 	_buttons(x,top,width,gap)
@@ -254,7 +253,7 @@ func _menu():
 	line(x,737,637,737,Color(.7,.82,.83,.21))
 	draw_circle(Vector2(x+5,766),4,GREEN if g.net.available else ORANGE)
 	txt(x+21,772,"STEAM VERBUNDEN" if g.net.available else "STEAM OFFLINE",14,MUTE)
-	txt(637,772,"BUILD  0.5    /    WINDOWS",14,MUTE,false,2)
+	txt(637,772,"BUILD  0.6    /    WINDOWS",14,MUTE,false,2)
 
 func _timing(x:int,y:int):
 	txt(x,y,g.LEVELS[g.difficulty],32,ORANGE,true)
@@ -298,7 +297,7 @@ func _play():
 			line(48+i*7,776,54+i*7,766,stamina_color,2)
 		rect(86,769,121,4,DARK)
 		rect(86,769,121*g.stamina,4,stamina_color)
-	if g.deck>=5:g.world.overlay(self,g)
+	if g.room or g.expedition:g.world.overlay(self,g)
 	if g.story_time>0:
 		_prompt(g.story_line,111)
 	elif g.notice_time>0:txt(1391,753,g.notice,16,Color(ICE,minf(1.,g.notice_time*2.)),false,2)
@@ -321,10 +320,15 @@ func _play():
 		elif g.pump<=0 and g.boss_fade<=0:
 			if g.mode=="local":txt(1394,752,g.local_key(1),18,PAPER,true,2)
 			else:_mouse(Vector2(1377,745),1,PAPER)
+	elif g.room and focus>=100:
+		var action:String=g.world.prompt(g)
+		var key:int=g.world.hand(g)
+		if key>0:_hand_prompt(action,key,482)
+		elif action!="":_prompt(action,482)
 	elif focus in [1,2,3,7]:
 		var nameplate:String={1:"Hauptstrom" if g.deck==1 else "Kühlung",2:"Tor",3:"Shotgun",7:"Notfackel"}[focus]
 		_hand_prompt(nameplate,1 if focus==7 or (focus==1 and g.deck==1) else 2,482)
-	if g.safe or focus>0 or (g.deck>=5 and g.world.kind==g.Trip.YARD):
+	if g.safe or focus>0 or (g.expedition and g.world.kind==g.Trip.YARD):
 		draw_circle(Vector2(720,405),3.8,Color(0,0,0,.68))
 		draw_circle(Vector2(720,405),2.1,PAPER)
 	var state:int=g.pact.state

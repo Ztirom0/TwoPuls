@@ -20,5 +20,8 @@ void fragment() {
 	col=mix(col,vec3(.62,.85,.96),veil);
 	col=mix(col,vec3(.0,.13,.16),.58*submerge);
 	a+=veil*.82+.16*submerge;
-	COLOR=vec4(col,clamp(a+flash+darken,0.,1.));
+	// Fade the complete image, including the vignette and film grain.
+	float opacity=clamp(a+flash,0.,1.);
+	float final_alpha=mix(opacity,1.,darken);
+	COLOR=vec4(col*opacity*(1.-darken)/max(.0001,final_alpha),final_alpha);
 }

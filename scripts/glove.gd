@@ -29,9 +29,12 @@ var _verts:=[]
 var _faces:=[]
 var _colors:=[]
 var _uvs:=[]
+var _sleeve_joint:Node3D
 var _drive:=0.
 var _follow:=0.
 var _pace:=0.
+var _last_run:=0.
+var _hold:=0.
 var _fist:=0.
 var _last_reach:=0.
 var _grip:=0.
@@ -46,8 +49,10 @@ func fit(hand_side:float):
 	lamp.set_shader_parameter("indicator",Color("ff6c30") if side<0 else Color("84e8ec"))
 	var hand:=_pivot(self,Vector3.ZERO)
 	hand.scale.x=side
+	_sleeve_joint=_pivot(hand,Vector3.ZERO)
 	if forms.is_empty():
-		_sleeve(hand)
+		_sleeve(_sleeve_joint)
+		_cuff(hand)
 		_palm(hand)
 	for j in 4:
 		var x:float=[-40,-14,11,33][j]
@@ -112,6 +117,8 @@ func _sleeve(p:Node3D):
 		if i>0:
 			_sew(p,seam[i-1]+Vector3(2.,3.8,0),a+Vector3(2.,3.8,0))
 	_loft(p,"363e37",CANVAS,rings,.55)
+
+func _cuff(p:Node3D):
 	_loft(p,TRIM,LEATHER_HIDE,[[45,55,44,1,-9],[40,58,46,1,-9],[30,55,45,0,-7],[12,51,40,0,-3],[-1,46,36,0,0],[-14,43,32,0,0]],.87)
 	_loft(p,EDGE,RUBBER,[[35,57,46,0,-7],[33,59,48,0,-7],[6,52,43,0,-3],[4,50,41,0,-3]],.85)
 	_loft(p,PLATE,KNIT,[[31,59,48,0,-7],[29,60,49,0,-7],[9,53,44,0,-3],[7,52,43,0,-3]],.85)
@@ -249,58 +256,90 @@ func _surface(idx:int)->ArrayMesh:
 	return mesh
 
 func pose(t:float,dt:float,bob:float,run:float,reach:float,primed:bool):
-	# Wrist inertia when the lookout changes heading. Use wrapped deltas
-	# to avoid snaps across +/- PI and never feed motion into the camera.
 	var camera:=get_parent() as Camera3D
 	if camera:
 		var gaze:=Vector2(camera.rotation.y,camera.rotation.x)
 		if visible and dt>0.:
 			var delta:=Vector2(angle_difference(_gaze.x,gaze.x),gaze.y-_gaze.y)
-			_lag=(_lag+delta).limit_length(.22)*exp(-dt*12.)
+			_lag=(_lag+delta).limit_length(.25)*exp(-dt*12.)
 		else:_lag=Vector2.ZERO
 		_gaze=gaze
-	var priming:=1. if primed else .0
-	ready_height=lerpf(ready_height,priming,1.-exp(-dt*15.))
-	# Keep the torso steady while the elbows pump. A second low-pass
-	# follower gives the wrists a delayed rotation at each change of direction.
-	_pace=maxf(absf(run),_pace-dt*(2.85 if absf(run)<.08 else .66))
-	_fist=lerpf(_fist,smoothstep(.77,1.27,_pace),1.-exp(-dt*11.))
-	_drive=lerpf(_drive,clampf(run*side,-1.45,1.45),1.-exp(-dt*28.))
-	_follow=lerpf(_follow,_drive,1.-exp(-dt*9.))
+	# Recover a steady gait envelope across the zero crossings of the foot
+	# cycle. Very short holds keep a sprint from opening the fist each step.
+	if not visible:
+		_drive=0.
+		_follow=0.
+		_pace=0.
+		_last_run=0.
+		_hold=0.
+	var pumping:=absf(run)>absf(_last_run)
+	if pumping or absf(run)>.9:
+		_hold=.11
+	elif absf(run)<.001 and absf(_last_run)<.001:_hold=0.
+	else:_hold=maxf(0.,_hold-dt)
+	_last_run=run
+	_pace=maxf(absf(run),_pace-dt*(5.8 if _hold<=0. else .11))
+	var jog:=smoothstep(.08,.81,_pace)
+	_fist=lerpf(_fist,smoothstep(.86,1.31,_pace),1.-exp(-dt*13.))
+	_drive=lerpf(_drive,clampf(run*side,-1.4,1.4),1.-exp(-dt*32.))
+	_follow=lerpf(_follow,_drive,1.-exp(-dt*12.))
 	var lift:=_drive-_follow
 	var stretch:=smoothstep(.0,.97,reach)
-	var arm:=_drive*(1.-stretch*.91-ready_height*.55)
-	var lead:=maxf(0.,arm)
-	var inhale:=sin(t*2.28+side*.35)
-	var aim:=Vector3(
-		side*(.285-.155*stretch-.044*lead+.011*lift-.022*ready_height+.008*sin(t*1.37+side)),
-		-.225+.093*stretch+.036*ready_height+arm*(.023+.022*_fist)+lift*.024+bob*.33+.005*inhale,
-		-.326-.159*stretch-arm*(.044+.022*_fist)-.023*ready_height+.008*lift)
-	aim+=Vector3(.058*_lag.x,-.053*_lag.y+.006*side,-.009*side)*(1.-stretch)
-	var tilt:=Vector3(
-		.275+.22*_fist*(1.-stretch)+.14*_follow+.058*lead-.13*stretch+.031*inhale,
-		side*(.26+.14*stretch+.076*arm+.045*lift),
-		side*(.29+.17*stretch-.59*_fist*(1.-stretch)+.075*_follow+.038*sin(1.43*t+side)))
-	tilt+=Vector3(-_lag.y,-_lag.x,_lag.x*.67)*.32
+	ready_height=lerpf(ready_height,1. if primed else .0,1.-exp(-dt*17.))
+	var steady:=maxf(stretch,ready_height)
+	var arm:=_drive*(1.-steady)
+	var speed:=_fist*(1.-steady)
+	var front:=maxf(0.,arm)
+	var breath:=sin(2.16*t+.34*side)
+	# Work on the right, then reflect left. The elbow swings from the
+	# shoulder and the forearm folds ahead of the wrist as the arm advances.
+	var shoulder:=Vector3(.264,-.204+.003*side+.004*breath,.035)
+	shoulder+=Vector3(.046*_lag.x*side,-.043*_lag.y-.28*bob,0.)
+	var swing:=.387+.029*side*(1.-jog)-.096*speed+.221*arm
+	var spread:=.14-.067*front+.07*speed
+	var upper:=Vector3(sin(spread),-cos(spread)*cos(swing),-cos(spread)*sin(swing))
+	var elbow:=shoulder+.274*upper
+	var elevation:=.582+.025*side*(1.-jog)-.058*speed+.157*arm+.086*lift
+	var inward:=.205+.051*front+.025*speed+.011*sin(1.43*t+side)
+	var lower:=Vector3(-sin(inward)*cos(elevation),sin(elevation),-cos(inward)*cos(elevation))
+	var wrist:=elbow+.279*lower
+	wrist=wrist.lerp(Vector3(.248,-.228,-.331),ready_height)
+	wrist=wrist.lerp(Vector3(.127,-.133,-.46),stretch)
+	var aimed:=Vector3(
+		elevation-.282+.093*speed-.074*lift+.019*breath,
+		inward+.078+.092*speed+.05*lift,
+		-.18-.09*jog-.074*speed+.039*_follow+.019*sin(1.82*t+side))
+	aimed=aimed.lerp(Vector3(.30,.39,-.27),ready_height)
+	aimed=aimed.lerp(Vector3(.123,.205,-.09),stretch)
+	aimed+=Vector3(-_lag.y,-_lag.x*side,_lag.x*side*.57)*.27
+	var goal:=Vector3(side*wrist.x,wrist.y,wrist.z)
+	var tilt:=Vector3(aimed.x,side*aimed.y,side*aimed.z)
 	if not visible or position==Vector3.ZERO:
-		position=aim
+		position=goal
 		rotation=tilt
 	visible=true
-	position=position.lerp(aim,1.-exp(-dt*32.))
-	rotation=rotation.lerp(tilt,1.-exp(-dt*24.))
-	lamp.set_shader_parameter("glow",.63+1.23*ready_height+1.85*reach)
-	# Fingers open during extension and clasp on the withdrawal.
+	position=position.lerp(goal,1.-exp(-dt*35.))
+	rotation=rotation.lerp(tilt,1.-exp(-dt*25.))
+	# Keep the fabric on the forearm when the wrist turns in its cuff.
+	var forearm:=Basis.from_euler(aimed).inverse()*(elbow-wrist).normalized()
+	var seam:=Vector3(.22,-.43,1.).normalized()
+	_sleeve_joint.quaternion=_sleeve_joint.quaternion.slerp(Quaternion(seam,forearm),1.-exp(-dt*22.))
+	lamp.set_shader_parameter("glow",.54+1.23*ready_height+1.85*reach)
+
+	# The little finger closes first. The thumb rests against the curled
+	# index, then moves clear before a reach. Close on the return stroke.
 	var close:=minf(1.,maxf(0.,_last_reach-reach)/maxf(.001,dt)*.2)
 	_grip=lerpf(_grip,close,1.-exp(-dt*17.))
 	_last_reach=reach
 	for i in 4:
 		var j:float=i
-		var curl:=clampf(.55+j*.084+.29*_fist+.045*sin(t*2.43+j*.55+side)-stretch*(.64-j*.021)-.19*ready_height+_grip*.49,.0,1.1)
-		var rot:=Vector3(-(.59+.56*_fist)*curl+.082+.047*lift,.088*(1.4-i)*(1.-.7*curl),.027*(1.5-i)*curl)
-		var responsiveness:=1.-exp(-dt*(27.-j*2.))
-		digits[i][0].rotation=digits[i][0].rotation.lerp(rot,responsiveness)
-		digits[i][1].rotation.x=lerpf(digits[i][1].rotation.x,-curl*1.33,responsiveness)
-		digits[i][2].rotation.x=lerpf(digits[i][2].rotation.x,-curl*.89,responsiveness)
-	thumb_root.rotation=Vector3(-.21+.12*_fist,.80-.26*_fist+.08*stretch,-.49-.15*_fist)
-	thumb.rotation=Vector3(-.38-.063*lift+.21*stretch+.24*_fist,-.72+.35*stretch-.12*_fist,.12)
-	thumb_tip.rotation.x=-.41+.29*stretch-.17*_grip-.08*_fist
+		var curl:=clampf(.42+.091*j+.235*jog+.461*_fist+.029*sin(t*2.43+j*.55+side)-stretch*(.83-j*.037)-.23*ready_height+_grip*.54,.02,1.11)
+		var rot:=Vector3(-.92*curl+.047*lift,.088*(1.4-i)*(1.-.7*curl),.027*(1.5-i)*curl)
+		var response:=1.-exp(-dt*(27.-j*2.))
+		digits[i][0].rotation=digits[i][0].rotation.lerp(rot,response)
+		digits[i][1].rotation.x=lerpf(digits[i][1].rotation.x,-curl*1.32,response)
+		digits[i][2].rotation.x=lerpf(digits[i][2].rotation.x,-curl*.684,response)
+	var tuck:=(.36*jog+.64*_fist)*(1.-steady)
+	thumb_root.rotation=Vector3(-.21-.235*tuck,.72-.02*tuck+.12*stretch,-.43+.18*tuck)
+	thumb.rotation=Vector3(-.29-.037*lift+.14*stretch+.12*tuck,-.73+.33*stretch+.075*tuck,.12)
+	thumb_tip.rotation=Vector3(-.38+.23*stretch-.17*_grip+.10*tuck,-.11-.74*tuck,.0)

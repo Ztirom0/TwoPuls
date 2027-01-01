@@ -8,6 +8,11 @@ var next_click:=0.
 var travel:=0.
 var last:=0.
 var votes:=0
+var drivers:={
+	1:preload("res://tests/intake_driver.gd").new(),
+	5:preload("res://tests/manhunt_driver.gd").new(),
+	6:preload("res://tests/darkroom_driver.gd").new()
+}
 
 func _initialize():call_deferred("go")
 
@@ -129,12 +134,15 @@ func go():
 		if -g.pos.z>travel+1.:
 			travel=-g.pos.z
 			last=timer
-		if timer-last>15.:break
-		g.sprint_held=g.deck<4 or (g.deck>=5 and g.world.kind in [g.Trip.YARD,g.Trip.COLD])
-		if g.deck>=5:expedition()
-		else:classic()
+		if timer-last>(260. if g.room else 15.):break
+		if g.room:
+			drivers[g.deck].tick(g,1./60.)
+		else:
+			g.sprint_held=g.deck<4 or (g.expedition and g.world.kind in [g.Trip.YARD,g.Trip.COLD])
+			if g.expedition:expedition()
+			else:classic()
 		g._simulate(1./60.)
 		timer+=1./60.
 	print("Result ",g.screen," ",roundi(timer),"s, votes ",votes," position ",g.pos," jumps ",g.jumps," hp ",g.vitality," hold ",g.holds," climb ",g.climb," next ",g.hurdle)
-	if g.deck>=5:print("platform ",g.world.platform,"  gate ",g.world.gate," resource ",g.world.resource)
+	if g.expedition:print("platform ",g.world.platform,"  gate ",g.world.gate," resource ",g.world.resource)
 	quit(0 if g.screen=="won" and g.health==0 and timer>=1800 else 1)

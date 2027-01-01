@@ -39,7 +39,7 @@ func _ready():
 	_approach()
 	_factory()
 	hunt.build(self)
-	preload("res://scripts/course.gd").obstacles(self,0)
+	_windthrow()
 	_flush()
 	for node in get_children():
 		if node is MultiMeshInstance3D: node.visibility_range_end=62. if node.multimesh.mesh==units.bough else 79.
@@ -250,7 +250,9 @@ func _vegetation():
 			var p:=trail(d,off)
 			var rot:=Vector3(0,rng.randf()*TAU,0)
 			if j%11==0:
-				batch("s","rock",p,Vector3(1.37,.96,1.11)*s*.71,rot)
+				# Keep the inside shoulder clear of knee-high decorative rocks.
+				var depth:=smoothstep(2.84,3.8,absf(off)-Pursuit.split(d))
+				batch("s","rock",p,Vector3(1.37,lerpf(.18,.96,depth),1.11)*s*.71,rot)
 			elif j%4==0:
 				batch("fern","foliage",p,Vector3.ONE*s,rot)
 			else:
@@ -298,18 +300,17 @@ func _landmarks():
 			var l:=light(Vector3(-side*1.17,tall-.81,0),Color("ffb069"),4.6,7.6)
 			l.light_volumetric_fog_energy=2.3
 			if i in [3,5]: flickers.append([l,4.6,float(i)])
-		if i in [0,3,7,9]:
-			box(Vector3(0,1.87,.15),Vector3(1.65,.71,.12),"steel")
-			box(Vector3(0,1.87,.23),Vector3(1.59,.65,.063),"rubber")
-			label(Vector3(0,1.91,.27),"WERK   07",.241,Color("e7debd"))
-			label(Vector3(0,1.68,.27),str(roundi(FOREST_END-d))+" M",.121,Color("e7debd"),null,true)
 		if i in [2,9]:
 			for s in [-1,1]:
 				for j in 14:
 					root=Transform3D(Basis.IDENTITY,trail(d+j*.87,s*2.12))
 					box(Vector3(0,.47,0),Vector3(.13,1.03,.12),"rust")
 					for y in [.47,.94]:
-						limb(Vector3(0,y,0),trail(d+(j+1)*.87,s*2.12)-root.origin+Vector3.UP*y,.082,"steel")
+						var end:Vector3=trail(d+(j+1)*.87,s*2.12)-root.origin+Vector3.UP*y
+						if i==9 and s==-1 and j==11:
+							# The timbers have broken through the yard railing.
+							end=Vector3(-.14,y*.69,-.21)
+						limb(Vector3(0,y,0),end,.082,"steel")
 	root=Transform3D.IDENTITY
 
 func _accident():
@@ -517,13 +518,191 @@ func _factory():
 	label(Vector3(0,2.8,.26),"EINFAHRT",.52,Color("f2e3bf"),sliding)
 	targets.append(root*Vector3(0,1.37,.8))
 
+# Collision in game.gd is measured from the road at the hazard, rather
+# than from the bend at the player's feet. Include the .44 m body radius
+# in the clearances. The figures below describe the visible solids only.
+const CUT_EDGE:=.35
+const TRUNK_RADIUS:=.30
+
+func _windthrow():
+	for stain in [["bark","503424"],["pale","988a72"],["core","c99b65"]]:
+		var mat:=ShaderMaterial.new()
+		mat.shader=preload("res://assets/windthrow.gdshader")
+		mat.set_shader_parameter("tint",Color(stain[1]))
+		mat.set_shader_parameter("grain",FIELD)
+		paint[stain[0]]=mat
+	# Keep the existing animated trunks, including their timing, but
+	# replace their reflective tape with patches of peeled bark.
+	for pivot in hunt.fallen:
+		for part in pivot.get_children():
+			if part.material_override==paint.dim:part.visible=false
+			if part.material_override==paint.pine:part.material_override=paint.bark
+		for j in 17:
+			var h:=rng.randf_range(.8,6.8)
+			var r:=.38-.023*h
+			var a:=rng.randf_range(-1.,1.)
+			var loc:=Vector3(sin(a)*r,h,cos(a)*r)
+			shape(pivot,"s","core" if j%5==1 else "pine",loc,Vector3(.034,rng.randf_range(.19,.62),.031),Vector3(.01,a,.03))
+	for hazard in preload("res://scripts/course.gd").HAZARDS[0]:
+		var d:=float(hazard[0])
+		root=Transform3D(Basis.IDENTITY,trail(d))
+		match hazard[1]:
+			"left":_root_plate()
+			"right":_timber_stack()
+			"duck":
+				if d>235.:_ruptured_main()
+				else:_snag(d<120.)
+	root=Transform3D.IDENTITY
+
+# Mud and stones still held by the radial roots of an uprooted pine.
+func _root_plate():
+	var base:=Vector3(.99,1.,0.)
+	batch("s","pine",base,Vector3(2.68,2.38,.49))
+	for j in 17:
+		var theta:=j*2.399
+		var point:=base+Vector3(.88*cos(theta),1.01*sin(theta),-.014)
+		batch("s","rock" if j%3==1 else "pine",point,Vector3(.76,.56,.47),Vector3(0,0,theta+.7))
+		if j%3==0:batch("fern","foliage",point,Vector3.ONE*.62,Vector3(.67,theta,theta))
+	for j in 4:
+		var src:=Vector3(1.95+j*.46,.96,.0)
+		var dest:=src+Vector3(.4,.99+.33*sin(j*3.1),-.16)
+		limb(src,dest,.14,"bark")
+		limb(src.lerp(dest,.48),dest+Vector3(.56,-.39,.24),.071,"bark")
+		batch("fern","foliage",dest,Vector3.ONE*.91,Vector3(1.26,j,.23))
+	light(Vector3(-.84,.77,.94),Color("ffb980"),1.15,3.8)
+	limb(base,Vector3(6.,.46,-.08),.55,"bark")
+	for i in 37:
+		var theta:=i*2.399
+		var axis:=Vector3(cos(theta),sin(theta),0.)
+		var tangent:=Vector3(-axis.y,axis.x,0.)
+		var reach:=rng.randf_range(1.13,2.12)
+		var prev:=base+axis*.14+Vector3.BACK*.14
+		for j in 5:
+			var u:float=(j+1)*.2
+			var q:=base+axis*reach*u+tangent*rng.randf_range(-.17,.17)
+			q.x=maxf(-CUT_EDGE+.09,q.x)
+			q.z=rng.randf_range(.095,.21)
+			if j==1:
+				batch("s","pine" if i%3 else "rock",q-Vector3.BACK*.21,Vector3(.53,.71,.46),Vector3(0,0,theta))
+			limb(prev,q,.18-.15*u,"core" if j==4 and i%3==0 else "bark")
+			if j>1 and i%2==0:
+				var tip:=q+tangent*.17+axis*.21
+				tip.x=maxf(-CUT_EDGE+.02,tip.x)
+				limb(q,tip,.037,"pine")
+				limb(tip,tip-Vector3.UP*rng.randf_range(.12,.48),.013,"pine")
+			prev=q
+	for i in 12:
+		var pt:=Vector3(.17+i*.24,rng.randf_range(.0,.32),rng.randf_range(-.22,.22))
+		batch("fern","foliage",pt,Vector3.ONE*rng.randf_range(.47,1.31),Vector3(0,i,0))
+		batch("s","rock",pt,Vector3(.65,.67,.39))
+
+# A rack of wet logs outside the yard. Keep the exposed ends on the
+# right so runners can see the edge even at grazing angles.
+func _timber_stack():
+	for j in 5:
+		var r:=rng.randf_range(.259,TRUNK_RADIUS)
+		var end:=CUT_EDGE-(.025 if j==2 else rng.randf_range(.052,.185))
+		var y:=.21+j*.514
+		var p:=Vector3(end,y,0.)
+		limb(p,Vector3(-6.,y+.067*sin(2.34*j),0),r*2.,"pale" if j==3 else "bark")
+		pipe(p+Vector3.RIGHT*.004,r*1.86,.016,"core",1)
+		pipe(p+Vector3.RIGHT*.013,r*1.41,.006,"pine",1)
+		pipe(p+Vector3.RIGHT*.018,r*1.35,.007,"core",1)
+		for k in 6:
+			var knot:=p+Vector3(-rng.randf_range(.23,4.6),rng.randf_range(-.11,.12),r-.014)
+			batch("s","core" if k%3==0 else "pine",knot,Vector3(.31,.038,.041),Vector3(0,0,.097))
+	for x in [-3.61,-.49]:
+		for z in [-.27,.27]:
+			pipe(Vector3(x,1.23,z),.107,2.77,"rust")
+		for n in 3:
+			var u:float=x+.027*n+.057
+			limb(Vector3(u,0,.293),Vector3(u+.04,2.62,.293),.018,"steel")
+			limb(Vector3(u+.04,2.62,.293),Vector3(u+.04,2.62,-.293),.018,"steel")
+		box(Vector3(x+.08,1.22,.30),Vector3(.14,.071,.02),"rust")
+
+# Leave an unbroken silhouette above the opening. The crown and snapped
+# limbs stay above the main trunk, outside the crouched camera's path.
+func _snag(birch:bool):
+	var hand:=1. if birch else -1.
+	var wood:="pale" if birch else "bark"
+	var base:=Vector3(0,1.40,0.)
+	pipe(base,TRUNK_RADIUS*2.,9.2,wood,1)
+	for side in [-1,1]:
+		var p:=Vector3(3.43*side,-.23,-.16)
+		limb(p,p+Vector3(.11,1.84,.12),.76,"bark")
+		for i in 15:
+			var loc:=p+Vector3(.32*cos(i*2.399),1.69,.32*sin(i*2.399))
+			limb(loc,loc+Vector3(rng.randf_range(-.1,.1),rng.randf_range(.09,.78),.02),.073,"core" if i%3 else "bark")
+	for i in 8:
+		if i in [3,6]:continue
+		var p:=base+Vector3(hand*(-2.86+i*.84+rng.randf_range(-.21,.21)),.16,.0)
+		var top:=p+Vector3(hand*rng.randf_range(.28,1.),rng.randf_range(.58,2.),rng.randf_range(-.37,.37))
+		var fork:=p.lerp(top,.56)+Vector3(-hand*.143,.07,.07)
+		limb(p,fork,.175,wood)
+		limb(fork,top,.108,wood)
+		for j in 4:
+			var src:=fork.lerp(top,rng.randf_range(-.23,.86))
+			var tip:=src+Vector3(rng.randf_range(-.71,.56),rng.randf_range(.15,.83),rng.randf_range(-.5,.49))
+			limb(src,tip,.06,wood)
+			for k in 3:
+				var spread:=Vector3(rng.randf_range(-.32,.37),rng.randf_range(.12,.45),.09)
+				limb(tip-spread*.03,tip+spread,.018,"core" if j==3 else wood)
+			if not birch and j%2==0:
+				batch("fern","foliage",tip,Vector3.ONE*.99,Vector3(.32,i,.86))
+	for n in 57:
+		var a:=rng.randf_range(-1.3,1.3)
+		var pt:=base+Vector3(rng.randf_range(-3.2,3.2),sin(a)*.287,cos(a)*.287)
+		batch("s","pine" if birch or n%4 else "core",pt,Vector3(rng.randf_range(.056,.37),.043,.044),Vector3(-a,0,.076))
+	# Spill reflected lamp light through the gap.
+	light(Vector3(hand*1.1,.51,-1.59),Color("8ecbd9") if birch else Color("f4b474"),1.38,4.5)
+	if not birch:light(Vector3(1.47,2.68,1.61),Color("85bdd7"),1.38,4.7)
+
+func _ruptured_main():
+	for y in [1.40,1.98]:
+		pipe(Vector3(0,y,0),.57,14.4,"rust",1)
+		for x in [-5.7,-2.62,1.4,4.55]:
+			for dx in [-.046,.046]:
+				pipe(Vector3(x+dx,y,0),.63,.068,"steel",1)
+			for k in 10:
+				pipe(Vector3(x,y+.293*cos(k*TAU/10.),.293*sin(k*TAU/10.)),.035,.21,"rust",1)
+	for s in [-1,1]:
+		pipe(Vector3(7.23*s,1.32,0),.64,4.54,"rust")
+		limb(Vector3(s*7.,3.45,0),Vector3(s*4.5,2.1,0),.18,"steel")
+		for n in 4:
+			pipe(Vector3(7.23*s,2.7+.17*n,0),.72,.094,"steel")
+	for n in 3:
+		var last:=Vector3(-7.,3.48,.21)
+		for j in 24:
+			var u:float=(j+1)/24.
+			var p:=Vector3(14.*u-7.,3.48-(1.14+.26*n)*sin(PI*u),.22+.04*n)
+			limb(last,p,.041,"rubber")
+			last=p
+	light(Vector3(-.69,.57,-1.61),WARM,1.41,4.31)
+
+const RAILS:=[[-58.,-44.,1.37],[48.,60.18,1.63],[234.,246.18,1.63],[257.3,258.7,3.38]]
+
+func _path_width(d:float)->float:
+	var width:=2.71+smoothstep(238.,256.,d)*4.
+	# Follow the guard rails on the bridge and at the two washouts.
+	for rail in RAILS:
+		var margin:=maxf(rail[0]-d,d-rail[1])
+		if margin<4.:width=lerpf(rail[2],width,smoothstep(.12,4.,margin))
+	return width
+
 func slide(p:Vector3,delta:Vector3,radius:=.44)->Vector3:
 	var d:=clampf(-p.z-delta.z,START-1.,FOREST_END-1.78)
 	if Pursuit.in_fork(d):return hunt.constrain(self,p,p.x+delta.x,d)
-	var width:=2.71+smoothstep(238.,256.,d)*4.
-	if absf(d-258.)<.74: width=3.47
-	var off:=clampf(p.x+delta.x-road(d),-width,width)
-	var x:=off+road(d)
+	var width:=_path_width(d)
+	var wanted:=p.x+delta.x
+	var offset:=absf(wanted-road(d))
+	# When the road bends away, pushing into the outer verge should not
+	# tow the runner around the bend at full speed. Steering inwards or
+	# moving parallel to the verge immediately restores normal speed.
+	if offset>width and absf(p.x-road(d))>width:
+		var pressure:=(offset-width)/maxf(absf(delta.z),.001)
+		d=lerpf(d,-p.z,.81*smoothstep(.01,.56,pressure))
+		width=_path_width(d)
+	var x:=clampf(wanted,road(d)-width,road(d)+width)
 	for tree in trees:
 		if absf(tree.y-d)>1.1: continue
 		var diff:=Vector2(x-tree.x,d-tree.y)
@@ -532,7 +711,6 @@ func slide(p:Vector3,delta:Vector3,radius:=.44)->Vector3:
 			x=tree.x+move.x
 			d=tree.y+move.y
 	if d<START+7.34 and d>START+1.2:x=maxf(x,-1.86)
-	if d>=-58. and d<=-44.:x=clampf(x,road(d)-1.44,road(d)+1.44)
 	return trail(d,x-road(d))
 
 func clear_line(a:Vector3,b:Vector3)->bool:

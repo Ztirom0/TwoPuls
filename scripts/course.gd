@@ -2,7 +2,7 @@ extends RefCounted
 
 # Negative world Z leads deeper into the plant. Lane gates are solid on
 # one side only. A duct has a climbable lip and a lowered ceiling.
-const TITLES=["FORSTSTRASSE","PRESSWERK","LÜFTUNG","GIESSEREI","WERKSCHUTZ"]
+const TITLES=["FORSTSTRASSE","WERKSPFORTE","LÜFTUNG","GIESSEREI","WERKSCHUTZ"]
 const LENGTH=[268.,172.,154.,162.,38.]
 const START_LINES=[
 	"Der Transporter ist verunglückt. Zwei Stimmen im Kopf. Etwas im Wald.",

@@ -162,8 +162,7 @@ func _pass(g,d:float):
 	if h[1]=="bait":
 		if not correct:
 			g.active=true
-			g.scare=.54
-			g._event(31)
+			g._scare(.54)
 		else:alarm=0.
 	if correct and h[1] in ["rail","brake"]:g._event(34)
 	choice=0
@@ -183,8 +182,7 @@ func _ambience(g,d:float,dt:float):
 			running=3.82
 			g._event(39)
 		elif kind!=Trip.BRIDGE and cue==3:
-			g.scare=.67
-			g._event(31)
+			g._scare(.67)
 		else:g._event(29)
 	if g.checkpoints and d-g.checkpoint_m>length_m*.29 and not g.falling and not g.jumps>0:
 		var mark:=maxf(0.,d-3.)
@@ -207,8 +205,7 @@ func _ambience(g,d:float,dt:float):
 	if pursuit and not hunting:
 		hunting=true
 		stalk_distance=16.
-		g.scare=.59
-		g._event(31)
+		g._scare(.59)
 	if pursuit and g.scare<=0:
 		var md:float=-g.monster.z if g.active and g.spacing>0 and -g.monster.z<d else d-stalk_distance
 		if stalk_distance>g.spacing+3.:md=d-stalk_distance

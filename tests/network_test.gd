@@ -9,6 +9,7 @@ var called:=false
 var peer_finished:=false
 var peer_rowed:=false
 var saw_fork:=false
+var observed:=-1
 var saw_sprint:=false
 var last_action:=-1.
 
@@ -28,6 +29,7 @@ func run():
 	g._change("lobby")
 	g.net.received.connect(func(packet):
 		if packet[0]=="validated":peer_finished=true
+		if packet[0]=="observed" and packet[1]==g.round_id:observed=g.deck
 		if packet[0]=="fork" and packet[1]==g.round_id:saw_fork=true
 		if packet[0]=="rowed" and packet[1]==g.round_id:peer_rowed=true)
 	g.net.loopback(server,29871)
@@ -110,6 +112,24 @@ func _process(dt):
 					step=85
 			85:
 				if saw_fork:
+					g._launch(1)
+					step=86
+			86:
+				if g.sent_ready:
+					g.pos=Vector3(-.86,0,-5.24)
+					if g.pact.state==1 and g.pact.votes[1]==1 and g._focus()==g.world.LOG:
+						click(1)
+						step=89
+			89:
+				if observed==1 and g.world.page==g.world.LOG:
+					g._launch(5,1.)
+					step=87
+			87:
+				if observed==5:
+					g._launch(6,1.)
+					step=88
+			88:
+				if observed==6:
 					g._launch(7)
 					step=82
 					at_step=tm
@@ -163,7 +183,7 @@ func _process(dt):
 			4:
 				if g.pact.votes[0]==3 and g.pact.state==1:advance()
 			5:
-				if tm-at_step>.94:
+				if tm-at_step>.18:
 					key(KEY_SPACE)
 					advance()
 			6:
@@ -181,6 +201,24 @@ func _process(dt):
 			84:
 				if g.deck==0 and g.world.hunt.phase==g.world.hunt.CHARGING and g.world.hunt.blocked_side==-1 and g.world.hunt.trap==0 and g.monster.z<g.pos.z and g.world.hunt.starts[0]==-10.:
 					g.net.send(["fork",g.round_id])
+					step=86
+			86:
+				if g.deck==1 and g.room and g.safe and g.last_seq>1 and g.packet_size==59 and g.pos.z< -5.21:
+					g.pitch=-.51
+					if g._focus()==g.world.LOG:
+						click(1)
+						step=89
+			89:
+				if g.world.page==g.world.LOG and g.world.remaining>0.:
+					g.net.send(["observed",g.round_id])
+					step=87
+			87:
+				if g.deck==5 and g.room and g.last_seq>1 and g.packet_size==54:
+					g.net.send(["observed",g.round_id])
+					step=88
+			88:
+				if g.deck==6 and g.room and g.world.current and g.last_seq>1 and g.packet_size==54:
+					g.net.send(["observed",g.round_id])
 					step=82
 			82:
 				if g.deck==7 and g.difficulty==0 and g.world.speed==0. and g.pact.state==1 and g.pact.votes[0]==1:

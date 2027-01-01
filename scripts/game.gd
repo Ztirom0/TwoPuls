@@ -9,7 +9,13 @@ const Link=preload("res://scripts/link.gd")
 const Overlay=preload("res://scripts/hud.gd")
 const Actors=preload("res://scripts/actors.gd")
 const Consensus=preload("res://scripts/consensus.gd")
+const ROOMS:={1:preload("res://scripts/intake.gd"),5:preload("res://scripts/manhunt.gd"),6:preload("res://scripts/darkroom.gd")}
+var room:=false
+var expedition:=false
+var packet_size:=51
+var next_scare:=0.
 const SOUNDS={
+	"snarl":preload("res://assets/foley/snarl.wav"),"phone":preload("res://assets/foley/phone.wav"),
 	"timber":preload("res://assets/foley/timber.wav"),
 	"thunder":preload("res://assets/foley/thunder.wav"),
 	"loam0":preload("res://assets/foley/loam0.wav"),
@@ -84,7 +90,7 @@ var last_claw:=-1
 var walk_rate:=0.
 var jumps:=0.
 const LEVELS:=["ENTSPANNT","NORMAL","ALBTRAUM"]
-const WINDOWS:=[[1500,1250,750],[1100,850,480],[700,490,300]]
+const WINDOWS:=[[1500,450,750],[1100,230,480],[700,140,300]]
 var difficulty:=1
 var holds:=0
 var sliding:=false
@@ -202,16 +208,18 @@ func _ready():
 	if cfg.load("user://settings.cfg")==OK and not automated:
 		for i in 5: preferences[i]=float(cfg.get_value("game",str(i),preferences[i]))
 
-	_build(1)
+	_build(1,true)
 	_change("main")
 
-func _build(index:int):
+func _build(index:int,menu:=false):
 	if world:
 		for h in actors.hands: h.free()
 		weapon.free()
 		world.free()
 	deck=index
-	world=Expedition.new() if deck>=5 else (Forest.new() if deck==0 else Factory.new())
+	room=not menu and ROOMS.has(deck)
+	expedition=deck>=7
+	world=ROOMS[deck].new() if room else (Expedition.new() if expedition else (Forest.new() if deck==0 else Factory.new()))
 	world.deck=deck
 	add_child(world)
 	actors=Actors.new()
@@ -223,7 +231,7 @@ func _build(index:int):
 	ambient.stream=SOUNDS.forest if deck==0 else SOUNDS.tunnel
 	ambient.volume_db=-9 if deck==0 else -14
 	ambient.pitch_scale=[1.,.86,1.14,.67,.91][deck] if deck<5 else .92
-	if deck>=5:
+	if expedition:
 		if world.wet:
 			ambient.stream=SOUNDS.flood
 			ambient.volume_db=-6.
@@ -268,7 +276,8 @@ func sound(key:String,db:float=-10.,speed:float=1.,source:Variant=null):
 func _boot(gain:=0.):
 	var surface:="floor"
 	if deck==0:surface="grate" if -pos.z>=-57 and -pos.z<=-45 else "loam"
-	elif deck>=5:
+	elif deck==5:surface="grate"
+	elif expedition:
 		if world.kind==Trip.BRIDGE:surface="grate"
 		elif world.kind==Trip.YARD:surface="loam"
 		elif world.kind in [Trip.DIVE,Trip.BOAT,Trip.TRAIN]:return
@@ -375,7 +384,7 @@ func command(action:String,step:=1):
 			net.leave()
 			mode=""
 			layout="shared"
-			if deck!=1: _build(1)
+			if deck!=1 or room: _build(1,true)
 			checkpoints=false
 			_change("main")
 		"exit": _shutdown()
@@ -410,7 +419,7 @@ func _launch(index:int,spawn:=0.):
 	_start(index,spawn)
 
 func _start(index:int,spawn:float):
-	if deck!=index:_build(index)
+	if deck!=index or (not room and ROOMS.has(index)):_build(index)
 	checkpoint_m=spawn
 	flare=false
 	boss_fade=0.
@@ -475,22 +484,29 @@ func _start(index:int,spawn:float):
 	last_seq=-1
 	seq=0
 	hurdle=[]
-	pos=world.trail(-20. if safe and deck!=4 else spawn)
-	if deck==0:
-		world.hunt.begin(spawn)
-		if spawn==0:pos=world.trail(Forest.START)
+	next_scare=0.
+	if room:
+		pos=Vector3.ZERO
+		monster=Vector3.ZERO
+		world.begin(self,spawn)
+	else:
+		pos=world.trail(-20. if safe and deck!=4 else spawn)
+		if deck==0:
+			world.hunt.begin(spawn)
+			if spawn==0:pos=world.trail(Forest.START)
+		monster=world.trail(-pos.z-spacing)
+		if expedition:world.begin(self,spawn)
 	desired_pos=pos
-	monster=world.trail(-pos.z-spacing)
 	desired_monster=monster
-	if deck>=5:world.begin(self,spawn)
+	packet_size=51+world.state().size() if room else (65 if expedition else (58 if deck==0 else 51))
 	story_time=0.
-	if spawn<=0 and deck>=5 and deck<12:
+	if spawn<=0 and expedition and deck<12:
 		var hints:PackedStringArray=["","","L / R   Paddeln","L   Visier wischen","Grünes Licht   ·   Luft","W / S   Fahrt     L / R   Weiche","L   Flasche werfen"]
 		story_line=hints[deck-5]
 		if story_line!="":story_time=4.6
 	_change("play")
-	if deck!=0:sound("switch",-8,.73)
-	else:sound("breath",-13,.87)
+	if deck==0:sound("breath",-13,.87)
+	elif not room:sound("switch",-8,.73)
 
 func level_title()->String:
 	return "%02d   /   %s"%[Trip.ORDER.find(deck)+1,Trip.title(deck)]
@@ -648,7 +664,8 @@ func _looking(point:Vector3,radius:float)->bool:
 
 func _focus()->int:
 	if armed:return 4
-	if deck>=5:return world.target(self)
+	if room and deck==5:return 0
+	if room or expedition:return world.target(self)
 	if safe and deck!=2:
 		if deck in [1,3] and not flare and pos.distance_to(world.targets[1])<3.35 and _looking(world.targets[1],1.08):return 7
 		var obj:=goal()
@@ -659,7 +676,8 @@ func _focus()->int:
 	return 0
 
 func goal()->Vector3:
-	if deck>=5:return world.trail(-pos.z+4.25)+Vector3.UP*1.35
+	if room:return pos+Vector3.UP*eye_height+_aim()*2.
+	if expedition:return world.trail(-pos.z+4.25)+Vector3.UP*1.35
 	if deck==4: return monster+Vector3.UP*1.42 if armed else world.gun.position
 	if safe and deck!=2:return world.targets[0]
 	var d:=minf(-pos.z+4.25,Course.LENGTH[deck])
@@ -679,10 +697,10 @@ func _press(id:int,hand:int):
 	var target:=_focus()
 	if scare>0 or falling or health<=0:return
 	if hand==3:
-		if deck>=5 and not world.can_jump():return
+		if deck in [1,6] or (expedition and not world.can_jump()):return
 		if armed or not _unlocked(1) or jumps>0 or ducked or sliding or climb>0:return
 		target=8
-	elif target==0 and deck>=5:return
+	elif target==0 and (room or expedition):return
 	elif target==0 and not _unlocked(2) and pact.state!=Consensus.Result.WAITING:
 		return
 	if mode=="guest":
@@ -703,7 +721,7 @@ func _press(id:int,hand:int):
 	if mode=="host": _snapshot(true)
 
 func _action(hand:int,target:int):
-	if target>=10 and deck>=5:
+	if target>=10 and (room or expedition):
 		world.act(self,hand)
 		return
 	match target:
@@ -795,7 +813,7 @@ func _event(id:int):
 			scare=.78
 			shake=.57
 			sound("switch",-5,.8)
-			sound("shriek",-10,.76,pos+Vector3.BACK*2.)
+			sound("snarl",-3.4,.91)
 			pact.clear()
 		11:
 			sound("switch",-6,.72)
@@ -839,7 +857,7 @@ func _event(id:int):
 			shake=.19
 		31:
 			shake=.51
-			sound("shriek",-8.,.78)
+			sound("snarl",-2.8,.96)
 		32:
 			sound("knock",-6,.72)
 			shake=.31
@@ -848,7 +866,7 @@ func _event(id:int):
 		35:sound("loam2",-22.,.63)
 		36:sound("breath",-16,1.45)
 		37:
-			if deck>=5:world.throw_bottle(self)
+			if expedition:world.throw_bottle(self)
 
 		38:sound("fault",-10,.86)
 		39:sound("sight",-6,1.16,pos+Vector3(1.,1.,-3.))
@@ -876,7 +894,7 @@ func _event(id:int):
 		49:
 			lightning=.65
 			shake=.38
-			sound("shriek",-4.,.83,pos+_aim()*3.)
+			sound("snarl",-2.,1.09)
 		50,51,52:
 			if deck==0:
 				sound("knock",-2.5,.57,world.trail(world.hunt.TREES[id-50])+Vector3.UP*2.)
@@ -885,6 +903,7 @@ func _event(id:int):
 				sound("timber",.5,1.,world.trail(world.hunt.TREES[id-53])+Vector3.UP)
 		56:shake=.43
 		57:sound("sight",-8.,.77)
+		60:sound("phone",-4.,.97,Vector3(10,1,-20))
 
 func _end(to:String):
 	if mode=="host":net.send(["end",round_id,["kill","dead","won"].find(to),elapsed,matches,clashes])
@@ -892,7 +911,7 @@ func _end(to:String):
 	if to=="kill":
 		kill_time=0.
 		shake=.47
-		sound("shriek",-5,.86)
+		sound("snarl",-1.,1.)
 	elif to=="dead":sound("beat",-12,.73)
 
 func _packet(p:Array):
@@ -944,13 +963,13 @@ func _packet(p:Array):
 			"effect":
 				if p.size()==3:_event(int(p[2]))
 			"sync":
-				if screen=="play" and p.size()==(65 if deck>=5 else (58 if deck==0 else 51)) and p[2]>last_seq:_read_state(p)
+				if screen=="play" and p.size()==packet_size and p[2]>last_seq:_read_state(p)
 
 func _snapshot(reliable:=false):
 	seq+=1
 	var packet:=["sync",round_id,seq,pos.x,pos.y,pos.z,monster.x,monster.y,monster.z,int(active),stun,steps,threat,elapsed,pact.state,pact.votes[0],pact.votes[1],pact.remaining,strider,walk_rate,age,eye_height,int(safe),powered,stamina,int(sprinting),curtain,int(armed),int(loaded),health,recoil,pump,kill_time,spacing,checkpoint_m,climb,int(ducked),int(flare),boss_fade,jumps,holds,int(sliding),lessons,tutorial,vitality,hurt,scare,int(falling),int(fall_death),moment,landing]
 	if deck==0:packet.append_array(world.hunt.state())
-	elif deck>=5:packet.append_array(world.state())
+	elif room or expedition:packet.append_array(world.state())
 	net.send(packet,reliable)
 
 func _read_state(p:Array):
@@ -1004,7 +1023,7 @@ func _read_state(p:Array):
 		var old_phase:int=world.hunt.phase
 		world.hunt.read_state(p.slice(51))
 		if old_phase!=world.hunt.phase:monster=desired_monster
-	elif deck>=5:world.read_state(p.slice(51))
+	elif room or expedition:world.read_state(p.slice(51))
 
 func _tutorial():
 	if deck!=0:return
@@ -1165,7 +1184,7 @@ func _chase(dt:float):
 		if d<4. and (deck==0 or age<11.):return
 		active=true
 		monster=world.trail(d-19.)
-		_event(20)
+		if deck!=0:_event(20)
 	stun=maxf(0.,stun-dt)
 	if deck==0:
 		world.hunt.trees_step(self,d,dt)
@@ -1200,7 +1219,7 @@ func _chase(dt:float):
 		if deck==0 and checkpoints and d>165. and checkpoint_m<158.:
 			checkpoint_m=160.
 			_event(23)
-		if d>next_sting and d<Course.LENGTH[deck]-12. and not (deck==0 and Forest.Pursuit.in_fork(d)):
+		if deck!=0 and d>next_sting and d<Course.LENGTH[deck]-12.:
 			next_sting=d+randf_range(36.,69.)
 			if not ducked and climb<=0:
 				if randf()<.47 and jumps<=0 and pact.state!=Consensus.Result.WAITING and tutorial==0:
@@ -1215,13 +1234,15 @@ func _chase(dt:float):
 	if spacing<=1.05 and stun<=0:_end("kill")
 
 func _scare(seconds:float):
+	if age<next_scare or jumps>0 or falling or pact.state==Consensus.Result.WAITING:return
+	next_scare=age+28.
 	scare=seconds
 	pact.clear()
 	_event(31)
 
 func _effort(dt:float):
 	var free:=not ducked and not sliding and climb<=0 and not falling and not armed
-	if deck>=5 and not world.can_jump():free=false
+	if expedition and not world.can_jump():free=false
 	if stamina>=.31:winded=false
 	sprinting=free and sprint_held and not winded and movement.length()>.18 and stumble<=0
 	if sprinting:
@@ -1236,13 +1257,18 @@ func _effort(dt:float):
 		if recovery<=0:stamina=minf(1.,stamina+dt/8.2)
 
 func _dread(dt:float):
+	if room:return
 	next_echo-=dt
 	if next_echo<=0:
 		next_echo=randf_range(14.,33.)
-		if not safe and not armed and not falling and not (deck==0 and not active):
+		if not safe and not armed and not falling and deck!=0:
 			_event(44 if randf()<.47 else 45)
 	if deck!=0:return
 	var d:float=-pos.z
+	if d>-33.:
+		moment=6.
+		landing=0.
+		return
 	if d>-72. and moment==0:
 		moment=1.
 		_event(46)
@@ -1256,20 +1282,6 @@ func _dread(dt:float):
 		monster=world.trail(d-5.8)
 		landing=.86
 		_event(48)
-	if d>-33. and moment>=2. and moment<3.:
-		moment=3.
-		_event(43)
-		landing=2.3
-	if d>-13. and moment==3:
-		moment=4.
-		_event(45)
-	if d>5. and moment==4:
-		moment=5.
-		_event(42)
-	if d>33. and moment==5:
-		moment=6.
-		_event(46)
-		landing=1.35
 	landing=maxf(0.,landing-dt)
 
 
@@ -1297,7 +1309,8 @@ func _simulate(dt:float):
 	stumble=maxf(0.,stumble-dt)
 	_effort(dt)
 	_dread(dt)
-	if deck>=5:
+	if room or expedition:
+		if room:_update_slide()
 		world.advance(self,dt)
 		return
 	_move(dt)
@@ -1317,7 +1330,7 @@ func _process(delta:float):
 		if mode=="guest":
 			pos=pos.lerp(desired_pos,1.-exp(-dt*29))
 			monster=monster.lerp(desired_monster,1.-exp(-dt*24))
-		hurdle=Course.upcoming(deck,-pos.z) if deck<5 else []
+		hurdle=Course.upcoming(deck,-pos.z) if deck<5 and not room else []
 		if mode in ["guest","host"]:
 			sync_time-=dt
 			if sync_time<=0:
@@ -1356,7 +1369,7 @@ func _process(delta:float):
 		if kill_time>1.47 and mode!="guest": _end("dead")
 	if AudioServer.get_driver_name()!="Dummy":
 		var chase:=screen=="play" and active and not safe and health>0 and curtain<=0.
-		if deck>=5:chase=chase and world.pursuing(-pos.z)
+		if expedition:chase=chase and world.pursuing(-pos.z)
 		var stress:=threat
 		if deck==0 and world.hunt.phase==world.hunt.CHARGING:stress=1.
 		score.mix_chase(chase,screen=="pause" or (screen=="settings" and back=="pause"),stress,scare>0. or screen=="kill",dt)
@@ -1419,10 +1432,7 @@ func _render(dt:float):
 				var rush:=smoothstep(.17,.8,.86-landing)
 				var behind:=monster.lerp(pos,.83*rush)
 				actors.pose(t,dt,behind,pos,5.6,false,deck,.52*rush)
-			elif deck==0 and landing>0:
-				var apparition:Vector3=world.trail(-19.,lerpf(5.1,-4.9,landing/2.3)) if moment==3 else world.trail(43.,lerpf(-3.78,4.4,landing/1.35))
-				actors.pose(t,dt,apparition,pos,4.2,false,deck,.24)
-			elif deck<4 and not Course.duct_at(deck,-monster.z).is_empty():
+			elif not room and deck<4 and not Course.duct_at(deck,-monster.z).is_empty():
 				actors.stalker.position.y=1.05
 				actors.stalker.scale.y=.54
 			else:actors.stalker.scale=Vector3.ONE
@@ -1444,12 +1454,12 @@ func _render(dt:float):
 		actors.hands[1].rotation=Vector3(.75,.11,1.74)
 	if deck==2 and world.hatch:world.hatch.visible=safe or -pos.z>Course.HAZARDS[2][0][2]
 	if deck==4:world.gun.visible=not armed
-	elif world.sliding:world.sliding.position.y=4.3*smoothstep(0.,1.,curtain)
-	if deck in [1,3]:
+	elif not room and world.sliding:world.sliding.position.y=4.3*smoothstep(0.,1.,curtain)
+	if not room and deck in [1,3]:
 		world.set_power(powered)
 		world.flare_box.visible=not flare and powered==0.
 	world.blackout=.92 if killed or boss_fade>.1 or (powered>.01 and powered<.6) else 0.
-	if deck>=5 and playing:world.display(self)
+	if (room or expedition) and playing:world.display(self)
 	if chill>0:
 		lamp.light_energy*=.035 if chill>.34 else smoothstep(0.,.34,.34-chill)
 		world.blackout=maxf(world.blackout,.88)
@@ -1460,8 +1470,8 @@ func _render(dt:float):
 		world.env.fog_light_energy=.325+.67*bolt
 		if start_fade>0:lamp.light_energy*=1.-smoothstep(.0,1.27,start_fade)
 	world.animate(t,cam.position,urgency)
-	film.set_shader_parameter("frost",world.resource*.01 if deck>=5 and world.kind==Trip.COLD and ingame else 0.)
-	film.set_shader_parameter("submerge",1. if deck>=5 and world.kind==Trip.DIVE and eye_height<.71 and ingame else 0.)
+	film.set_shader_parameter("frost",world.resource*.01 if expedition and world.kind==Trip.COLD and ingame else 0.)
+	film.set_shader_parameter("submerge",1. if expedition and world.kind==Trip.DIVE and eye_height<.71 and ingame else 0.)
 	film.set_shader_parameter("danger",urgency*.6+hurt+(.39 if killed else 0.))
 	film.set_shader_parameter("flash",flash*.55)
 	var darkness:=maxf(smoothstep(.6,2.6,start_fade),smoothstep(.44,1.,curtain)) if ingame else .0
