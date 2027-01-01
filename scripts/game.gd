@@ -10,6 +10,7 @@ const Overlay=preload("res://scripts/hud.gd")
 const Actors=preload("res://scripts/actors.gd")
 const Consensus=preload("res://scripts/consensus.gd")
 const SOUNDS={
+	"timber":preload("res://assets/foley/timber.wav"),
 	"thunder":preload("res://assets/foley/thunder.wav"),
 	"loam0":preload("res://assets/foley/loam0.wav"),
 	"loam1":preload("res://assets/foley/loam1.wav"),
@@ -49,6 +50,7 @@ var canvas:=CanvasLayer.new()
 var film:=ShaderMaterial.new()
 var hud:=Overlay.new()
 var ambient:=AudioStreamPlayer.new()
+var score:=preload("res://scripts/score.gd").new()
 var screen:="main"
 var mode:=""
 var layout:="shared"
@@ -193,6 +195,7 @@ func _ready():
 	layer.material=film
 	canvas.add_child(hud)
 	add_child(ambient)
+	add_child(score)
 	ambient.finished.connect(func():
 		if not leaving and is_inside_tree(): ambient.play())
 	var cfg:=ConfigFile.new()
@@ -473,7 +476,9 @@ func _start(index:int,spawn:float):
 	seq=0
 	hurdle=[]
 	pos=world.trail(-20. if safe and deck!=4 else spawn)
-	if deck==0 and spawn==0:pos=world.trail(Forest.START)
+	if deck==0:
+		world.hunt.begin(spawn)
+		if spawn==0:pos=world.trail(Forest.START)
 	desired_pos=pos
 	monster=world.trail(-pos.z-spacing)
 	desired_monster=monster
@@ -823,7 +828,7 @@ func _event(id:int):
 
 		24:
 			_boot(2.)
-			footstep=strider+2.42
+			footstep=strider+TAU*.74
 		25:
 			sound("knock",-7.,.74,monster)
 			shake=.32
@@ -867,6 +872,19 @@ func _event(id:int):
 			sound("knock",-7.,.68,pos+Vector3.BACK*2.)
 			sound("breath",-12.,.81)
 			lightning=.48
+
+		49:
+			lightning=.65
+			shake=.38
+			sound("shriek",-4.,.83,pos+_aim()*3.)
+		50,51,52:
+			if deck==0:
+				sound("knock",-2.5,.57,world.trail(world.hunt.TREES[id-50])+Vector3.UP*2.)
+		53,54,55:
+			if deck==0:
+				sound("timber",.5,1.,world.trail(world.hunt.TREES[id-53])+Vector3.UP)
+		56:shake=.43
+		57:sound("sight",-8.,.77)
 
 func _end(to:String):
 	if mode=="host":net.send(["end",round_id,["kill","dead","won"].find(to),elapsed,matches,clashes])
@@ -926,12 +944,13 @@ func _packet(p:Array):
 			"effect":
 				if p.size()==3:_event(int(p[2]))
 			"sync":
-				if screen=="play" and p.size()==(65 if deck>=5 else 51) and p[2]>last_seq:_read_state(p)
+				if screen=="play" and p.size()==(65 if deck>=5 else (58 if deck==0 else 51)) and p[2]>last_seq:_read_state(p)
 
 func _snapshot(reliable:=false):
 	seq+=1
 	var packet:=["sync",round_id,seq,pos.x,pos.y,pos.z,monster.x,monster.y,monster.z,int(active),stun,steps,threat,elapsed,pact.state,pact.votes[0],pact.votes[1],pact.remaining,strider,walk_rate,age,eye_height,int(safe),powered,stamina,int(sprinting),curtain,int(armed),int(loaded),health,recoil,pump,kill_time,spacing,checkpoint_m,climb,int(ducked),int(flare),boss_fade,jumps,holds,int(sliding),lessons,tutorial,vitality,hurt,scare,int(falling),int(fall_death),moment,landing]
-	if deck>=5:packet.append_array(world.state())
+	if deck==0:packet.append_array(world.hunt.state())
+	elif deck>=5:packet.append_array(world.state())
 	net.send(packet,reliable)
 
 func _read_state(p:Array):
@@ -981,7 +1000,11 @@ func _read_state(p:Array):
 	fall_death=bool(p[48])
 	moment=p[49]
 	landing=p[50]
-	if deck>=5:world.read_state(p.slice(51))
+	if deck==0:
+		var old_phase:int=world.hunt.phase
+		world.hunt.read_state(p.slice(51))
+		if old_phase!=world.hunt.phase:monster=desired_monster
+	elif deck>=5:world.read_state(p.slice(51))
 
 func _tutorial():
 	if deck!=0:return
@@ -1013,12 +1036,12 @@ func _move(dt:float):
 			_event(9)
 	var old:=pos
 	var dir:=Basis(Vector3.UP,yaw)*Vector3(movement.x,0,movement.y)
-	var rate:=4.65 if deck==0 else 5.1
-	if safe or armed:rate=3.68
-	if deck==0 and not active:rate=2.94
+	var rate:=5.28 if deck==0 else 5.72
+	if safe or armed:rate=4.07
+	if deck==0 and not active:rate=3.24
 	if sprinting:rate*=1.43
-	if sliding:rate=3.62
-	if ducked:rate=3.4 if sliding else 0.
+	if sliding:rate=3.97
+	if ducked:rate=3.68 if sliding else 0.
 	var next:Vector3=pos+dir*rate*dt*(.16 if stumble>0 else 1.)
 	var d:float=-next.z
 	var prev:float=-pos.z
@@ -1110,7 +1133,13 @@ func _move(dt:float):
 		var height:float=1.64 if ducked else (.66 if crouch else 1.57+air)
 		eye_height=lerpf(eye_height,height,1.-exp(-dt*23))
 	walk_rate=old.distance_to(pos)/maxf(dt,.00001)
-	strider+=walk_rate*dt*1.94
+	_stride(dt)
+
+func _stride(dt:float):
+	# A complete phase is one planted foot. Both hands follow the same clock
+	# at half speed, so a full swing takes a left and a right step.
+	var cadence:=minf(walk_rate*.86,1.39+.273*walk_rate)
+	strider+=dt*TAU*minf(3.55,cadence)
 
 func _chase(dt:float):
 	var d:float=-pos.z
@@ -1138,6 +1167,9 @@ func _chase(dt:float):
 		monster=world.trail(d-19.)
 		_event(20)
 	stun=maxf(0.,stun-dt)
+	if deck==0:
+		world.hunt.trees_step(self,d,dt)
+		if world.hunt.intercept(self,d,dt):return
 	if armed:
 		spacing=monster.distance_to(pos)
 		steps=0. if stun>0 else 2.54+(3-health)*.38
@@ -1150,7 +1182,7 @@ func _chase(dt:float):
 	else:
 		var md:float=-monster.z
 		spacing=d-md
-		var chase_speed:float=[3.78,4.01,3.54,4.32][deck]
+		var chase_speed:float=[4.42,4.52,3.83,4.79][deck]
 		chase_speed*=[.84,1.,1.08][difficulty]
 		if tutorial!=0:chase_speed*=.54
 		if not Course.duct_at(deck,md).is_empty():chase_speed=2.57
@@ -1158,12 +1190,17 @@ func _chase(dt:float):
 		md+=dt*steps
 		var middle:float=world.road(md)
 		var off:=lerpf(0.,pos.x-middle,clampf(1.-spacing/6.,0.,1.))
+		if deck==0 and Forest.Pursuit.in_fork(md):
+			off=lerpf(world.hunt.lane*Forest.Pursuit.split(md),pos.x-middle,clampf(1.-spacing/5.,0.,1.))
 		monster=world.trail(md,off)
 		spacing=d-md
 		if checkpoints and d>76. and checkpoint_m<1:
 			checkpoint_m=[68.,66.,71.,65.][deck]
 			_event(23)
-		if d>next_sting and d<Course.LENGTH[deck]-12.:
+		if deck==0 and checkpoints and d>165. and checkpoint_m<158.:
+			checkpoint_m=160.
+			_event(23)
+		if d>next_sting and d<Course.LENGTH[deck]-12. and not (deck==0 and Forest.Pursuit.in_fork(d)):
 			next_sting=d+randf_range(36.,69.)
 			if not ducked and climb<=0:
 				if randf()<.47 and jumps<=0 and pact.state!=Consensus.Result.WAITING and tutorial==0:
@@ -1300,7 +1337,7 @@ func _process(delta:float):
 			sound("beat",-22+threat*18.,.85+threat*.56)
 			beat_time=1.09-.64*threat
 		if strider>footstep:
-			footstep=strider+maxf(2.42,walk_rate*.59)
+			footstep=(floorf(strider/TAU)+1.)*TAU
 			if jumps<=0 and not falling and scare<=0 and climb<=0:
 				_boot(-8. if sliding else (2.9 if sprinting else 0.))
 		if active and steps>0 and scare<=0:
@@ -1317,6 +1354,12 @@ func _process(delta:float):
 	if screen=="kill":
 		kill_time+=dt
 		if kill_time>1.47 and mode!="guest": _end("dead")
+	if AudioServer.get_driver_name()!="Dummy":
+		var chase:=screen=="play" and active and not safe and health>0 and curtain<=0.
+		if deck>=5:chase=chase and world.pursuing(-pos.z)
+		var stress:=threat
+		if deck==0 and world.hunt.phase==world.hunt.CHARGING:stress=1.
+		score.mix_chase(chase,screen=="pause" or (screen=="settings" and back=="pause"),stress,scare>0. or screen=="kill",dt)
 	_render(dt)
 
 func _render(dt:float):
@@ -1349,11 +1392,12 @@ func _render(dt:float):
 		actors.stalker.basis=Basis.IDENTITY
 		actors.pose(t,dt,where,where+diff,.0,false,deck,k)
 	else:
-		bob=(minf(1,walk_rate*.25)*sin(strider)*.029+sin(t*2.3)*.008)*preferences[4]
+		var sway:=minf(1.,walk_rate*.26) if jumps<=0. and not falling else 0.
+		bob=(-sway*cos(strider)*(.032 if sprinting else .022)+sin(t*2.3)*.008)*preferences[4]
 		cam.position=pos+Vector3.UP*(eye_height+bob)
 		var kick:=recoil/.33
 		var jitter:float=shake*preferences[4]
-		cam.rotation=Vector3(pitch+sin(t*66)*jitter*.042+kick*.063,yaw,bob*.15+cos(t*58.)*jitter*.042)
+		cam.rotation=Vector3(pitch+sin(t*66)*jitter*.042+kick*.063,yaw,sway*sin(strider*.5)*(.012 if sprinting else .006)*preferences[4]+cos(t*58.)*jitter*.042)
 		cam.fov=lerpf(cam.fov,69. if armed else (83. if sprinting else 75.),minf(1.,dt*7))
 		lamp.visible=true
 		lamp.spot_range=23 if deck==0 else 17
@@ -1386,7 +1430,9 @@ func _render(dt:float):
 	var flash:=clampf(flash_time/.16,0.,1.)
 	flashlamp.light_energy=flash*17.+(.072 if killed else (.104 if ingame else 0.))
 	var playing:=screen=="play"
-	actors.show_hands(playing,t,dt,bob,sin(strider*.5)*walk_rate*.165,pending)
+	var stride:=1.4 if sprinting and walk_rate>.2 else minf(walk_rate*.155,.86)
+	if sliding or ducked or jumps>0. or falling:stride*=.24
+	actors.show_hands(playing,t,dt,bob,cos(strider*.5)*stride,pending)
 	weapon.visible=playing and armed
 	if weapon.visible:
 		var cycle:=sin(pump/.54*PI)
@@ -1408,6 +1454,7 @@ func _render(dt:float):
 		lamp.light_energy*=.035 if chill>.34 else smoothstep(0.,.34,.34-chill)
 		world.blackout=maxf(world.blackout,.88)
 	if deck==0:
+		world.hunt.draw(age)
 		var bolt:=smoothstep(.0,.68,lightning)
 		world.moon.light_energy=.59+bolt*5.8+(.48 if landing>.82 else 0.)
 		world.env.fog_light_energy=.325+.67*bolt

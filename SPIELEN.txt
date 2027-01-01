@@ -1,5 +1,5 @@
 DOPPELPULS   /   DIE FLUCHT
-Ein Horrorspiel für zwei Personen • Windows 64 Bit • Testversion 0.4
+Ein Horrorspiel für zwei Personen • Windows 64 Bit • Testversion 0.5
 
 03:17 Uhr. Der Transporter liegt im Graben. Etwas knackt zwischen den Bäumen.
 Durch den Regen seht ihr die Lichter einer alten Fabrik. Ihr habt einen Körper,
@@ -35,6 +35,9 @@ mit gezogener Shotgun könnt ihr nicht sprinten.
 Im Wald lernt ihr zwei gemeinsame Bewegungen. Die Hinweise erscheinen
 nur beim ersten passenden Hindernis.
 ESC pausiert für beide. Erneutes ESC setzt fort.
+
+Auf der Forststraße teilen sich die Wege. Wenn das Wesen vor euch steht,
+müsst ihr zurück zur Abzweigung und auf den anderen Weg wechseln.
 
 SPRINGEN UND RUTSCHEN
 • Beide drücken die Leertaste kurz nacheinander. Der zweite Tastendruck
@@ -126,5 +129,6 @@ Spiel ruckelt, unter „Einstellungen“ die Grafik auf „Niedrig“ schalten.
 TECHNIK UND CREDITS
 Godot 4.5.2, GodotSteam 4.24, Steamworks, Barlow Condensed und IBM Plex Mono.
 Die Lizenztexte liegen im Spielordner. Die Kulisse, Figuren und Effekte
-wurden für Doppelpuls gestaltet. Die Aufnahmen für Umgebung, Schritte,
-Donner, Schrei und Atem wurden mit Sound erzeugt und für das Spiel bearbeitet.
+wurden für Doppelpuls gestaltet. Die Jagdmusik und Aufnahmen für Umgebung,
+Schritte, Baumsturz, Donner, Schrei und Atem wurden mit Sound erzeugt und
+für das Spiel bearbeitet.

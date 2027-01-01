@@ -19,6 +19,10 @@ var fans:Array=[]
 var sliding:Node3D
 var glow:OmniLight3D
 var wet:=false
+var speed_dial:Node3D
+var brake:Node3D
+var previous_frame:=-1.
+var meter_speed:=0.
 
 func road(d:float)->float:
 	var f:=smoothstep(2.,21.,d)*(1.-smoothstep(length_m-22.,length_m-6.,d))
@@ -95,6 +99,7 @@ func _geometry():
 				for x in [-1.,1.]:pipe(Vector3(x,6.62,0),.053,1.28,"rust")
 			if deck==5 and i%4==0:
 				_truss(6.54,19.)
+				_gantry(i,7.85)
 				_mist(Vector3(0,-1.,0),16.,5.)
 			if deck==8 and i%4==0:_mist(Vector3(0,.38,0),13.,2.75)
 			var l:=light(Vector3(0,4.82,0),WARM if hot else COLD,5.4,10.8)
@@ -173,6 +178,10 @@ func _wing(i:int,side:int):
 				var a:=TAU*blade/6.
 				shape(fan,"b","steel",Vector3(.63*sin(a),.63*cos(a),0),Vector3(.38,1.14,.14),Vector3(0,.49,-a))
 			pipe(Vector3(0,1.45,-.4),.46,.22,"red",2)
+			batch("loop","steel",Vector3(0,1.45,-.194),Vector3.ONE*3.06,Vector3(PI/2,0,0))
+			for j in 9:
+				var a:float=TAU*float(j)/9.
+				pipe(Vector3(sin(a)*1.391,1.45+cos(a)*1.391,-.031),.09,.091,"brass",2)
 			for n in 11:
 				var x:float=(n-5)*.242
 				pipe(Vector3(x,1.45,-.18),.037,sqrt(7.7-4.*x*x),"steel")
@@ -180,6 +189,50 @@ func _wing(i:int,side:int):
 		elif i%3==0:_pipes()
 		else:
 			for j in 4:pipe(Vector3(0,j*.63,-.82),.22,7.15,"rust",1)
+
+func _instrumentation(boat:bool):
+	for s in [-1,1]:
+		var root_x:float=s*1.013
+		for j in 9:
+			shape(vehicle,"t","brass",Vector3(root_x,.647,-1.77+j*.413),Vector3(.059,.047,.059),Vector3(0,0,PI/2))
+		shape(vehicle,"t","steel",Vector3(root_x,.784,-.42),Vector3(.081,2.65,.081),Vector3(PI/2,0,0))
+		for z in [-1.72,-.93,.74]:
+			shape(vehicle,"b","steel",Vector3(root_x,.496,z),Vector3(.109,.614,.098))
+		for y in [.24,.62]:
+			shape(vehicle,"t","brass",Vector3(.922*s,y,-1.89),Vector3(.057,.048,.057),Vector3(PI/2,0,0))
+		if boat:
+			# Mooring cleats, rope and fenders.
+			shape(vehicle,"t","steel",Vector3(root_x,.87,-1.43),Vector3(.091,.142,.091))
+			shape(vehicle,"t","steel",Vector3(root_x,.921,-1.43),Vector3(.066,.353,.066),Vector3(PI/2,0,0))
+			for j in 4:
+				shape(vehicle,"loop","enamel",Vector3(root_x,.815+.024*j,-1.43),Vector3(.146,.15,.213))
+			for z in [-1.24,.44,1.31]:
+				shape(vehicle,"loop","rubber",Vector3(1.335*s,.126,z),Vector3.ONE*.727,Vector3(0,0,PI/2))
+		else:
+			shape(vehicle,"b","oxide",Vector3(s*.492,.59,-1.869),Vector3(.79,.21,.076))
+			for a in 6:
+				shape(vehicle,"b","rubber",Vector3(s*(.19+a*.12),.59,-1.824),Vector3(.027,.147,.033))
+	for k in 6:
+		shape(vehicle,"b","steel",Vector3(0,.204,-1.664+k*.342),Vector3(2.07,.04,.06))
+	if boat:
+		for j in 5:
+			shape(vehicle,"loop","enamel",Vector3(-.564,.25+j*.065,-1.371),Vector3(.675,.51,.685))
+		return
+	var gauge:=group(vehicle,Vector3(-.196,.943,-1.799))
+	gauge.rotation.x=-.26
+	for part in [["steel",.382,.17,.0],["brass",.346,.04,.091],["dim",.311,.018,.116]]:
+		shape(gauge,"t",part[0],Vector3(0,0,part[3]),Vector3(part[1],part[2],part[1]),Vector3(PI/2,0,0))
+	for j in 13:
+		var theta:float=(float(j)-6.)*.373
+		shape(gauge,"b","dark" if j<10 else "oxide",Vector3(.127*sin(theta),.127*cos(theta),.128),Vector3(.009,.032 if j%2==0 else .019,.006),Vector3(0,0,-theta))
+	speed_dial=group(gauge,Vector3(0,0,.135))
+	shape(speed_dial,"b","oxide",Vector3(0,.044,0),Vector3(.011,.147,.009))
+	shape(speed_dial,"t","rubber",Vector3(0,0,.011),Vector3(.041,.032,.041),Vector3(PI/2,0,0))
+	shape(vehicle,"b","steel",Vector3(.704,.79,-1.883),Vector3(.39,.221,.374))
+	brake=group(vehicle,Vector3(.704,.85,-1.88))
+	shape(brake,"t","brass",Vector3(0,.159,0),Vector3(.046,.362,.046))
+	shape(brake,"t","oxide",Vector3(0,.328,0),Vector3(.108,.264,.108),Vector3(0,0,PI/2))
+	for side in [-1.,1.]:shape(brake,"t","rubber",Vector3(side*.132,.328,0),Vector3(.125,.038,.125),Vector3(0,0,PI/2))
 
 func _design():
 	if kind==Trip.BRIDGE:
@@ -204,12 +257,17 @@ func _design():
 		shape(vehicle,"b","steel",Vector3(0,.76,-2.),Vector3(2.39,.14,.23))
 		shape(vehicle,"b","warm",Vector3(0,.83,-1.98),Vector3(.16,.049,.18))
 		glow=light(Vector3(0,1.24,-1.38),WARM,.6,3.,vehicle)
+		_instrumentation(boat)
 		if boat:
 			for s in [-1,1]:
 				var paddle:=group(vehicle,Vector3(s*.61,1.,-.74))
 				oars.append(paddle)
 				shape(paddle,"t","brass",Vector3(0,-.55,0),Vector3(.063,1.97,.063))
 				shape(paddle,"t","rubber",Vector3(0,.21,0),Vector3(.078,.38,.078))
+				for k in 8:
+					shape(paddle,"t","steel",Vector3(0,.047+k*.047,0),Vector3(.082,.009,.082))
+				for y in [-1.16,-.95,.389]:
+					shape(paddle,"t","oxide",Vector3(0,y,0),Vector3(.077,.037,.077))
 				shape(paddle,"b","steel",Vector3(0,-1.37,0),Vector3(.087,.64,.34))
 				shape(paddle,"b","stripe",Vector3(0,-1.58,0),Vector3(.095,.12,.348))
 				shape(vehicle,"t","rubber",Vector3(1.21*s,.14,0),Vector3(.34,4.21,.34),Vector3(PI/2,0,0))
@@ -255,6 +313,12 @@ func _gate(d:float,what:String,s:int):
 			var h:=.73 if what=="beam" else (3.4 if what=="sub" else 1.76)
 			box(Vector3(0,y,0),Vector3(9.49,h,.66),"steel")
 			box(Vector3(0,y-h*.5+.132,.37),Vector3(9.5,.23,.084),"stripe")
+			if what!="beam":
+				for i in 12:
+					var x:float=(i-5.5)*.783
+					box(Vector3(x,y+.13,.351),Vector3(.087,h-.31,.098),"rust")
+					for offset in [-1.,1.]:
+						pipe(Vector3(x,y+.128+offset*(h*.5-.224),.418),.114,.067,"steel",2)
 			for x in [-3.65,3.65]:
 				pipe(Vector3(x,1.93,.44),.17,4.85,"rust")
 				light(Vector3(x,1.28,.8),WARM,1.59,4.7)
@@ -311,8 +375,17 @@ func _bridges():
 			shape(slab,"b","stripe",Vector3(0,.014,s*(span*.5-.19)),Vector3(2.*width,.04,.32))
 			shape(slab,"b","safe",Vector3(0,-.18,s*span*.5),Vector3(2.26,.092,.03))
 			for e in [-1,1]:
-				shape(slab,"t","rust",Vector3(s*(width-.13),3.81,e*(span*.5-.69)),Vector3(.085,8.,.085))
+				var x:float=s*(width-.13)
+				var offset:float=e*(span*.5-.69)
+				shape(slab,"t","rust",Vector3(x,3.81,offset),Vector3(.085,8.,.085))
+				shape(slab,"t","steel",Vector3(x,.23,offset),Vector3(.22,.56,.22))
+				shape(slab,"b","oxide",Vector3(x,.082,offset),Vector3(.364,.15,.476))
+				shape(slab,"b","steel",Vector3(0,7.79,offset),Vector3(2.*width,.31,.52))
+				shape(slab,"t","brass",Vector3(x,7.68,offset),Vector3(.53,.44,.53),Vector3(PI/2,0,0))
 				shape(slab,"t","dim",Vector3(s*(width-.13),.71,e*(span*.5-.69)),Vector3(.11,.18,.11))
+		for s in [-1,1]:
+			for i in 8:
+				shape(slab,"b","steel",Vector3(s*(width-.32),.036,-span*.42+i*span*.12),Vector3(.18,.059,span*.106))
 		for i in 6:
 			shape(slab,"b","brass",Vector3(-1.38+i*.55,.018,-span*.5+.97),Vector3(.18,.027,.69),Vector3(0,.42,0))
 		if n%3==0:
@@ -340,6 +413,13 @@ func animate(t:float,player:Vector3,threat:float):
 	super.animate(t,player,threat)
 	for fan in fans:fan.rotation.z=t*1.45+fan.position.z
 	if vehicle:
+		if speed_dial and previous_frame>=0. and t>previous_frame:
+			var dt:=t-previous_frame
+			var speed_ratio:=clampf((vehicle.position.z-player.z)/(dt*pace),0.,1.)
+			meter_speed=lerpf(meter_speed,speed_ratio,1.-exp(-dt*7.))
+			speed_dial.rotation.z=2.24-4.48*meter_speed
+			brake.rotation.x=.54-1.11*meter_speed
+		previous_frame=t
 		vehicle.position=Vector3(player.x,0,player.z)+Vector3.UP*(.16 if kind==Trip.TRAIN else sin(t*2.83)*.046)
 		vehicle.rotation.y=atan2(road(-player.z-1.)-road(-player.z+1.),2.)
 		if kind==Trip.BOAT:vehicle.rotation.z=.036*sin(t*1.21)

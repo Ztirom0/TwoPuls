@@ -8,6 +8,7 @@ var role:=""
 var called:=false
 var peer_finished:=false
 var peer_rowed:=false
+var saw_fork:=false
 var saw_sprint:=false
 var last_action:=-1.
 
@@ -27,6 +28,7 @@ func run():
 	g._change("lobby")
 	g.net.received.connect(func(packet):
 		if packet[0]=="validated":peer_finished=true
+		if packet[0]=="fork" and packet[1]==g.round_id:saw_fork=true
 		if packet[0]=="rowed" and packet[1]==g.round_id:peer_rowed=true)
 	g.net.loopback(server,29871)
 	called=true
@@ -99,8 +101,18 @@ func _process(dt):
 					at_step=tm
 			81:
 				if tm-at_step>.36:
+					g._launch(0,68.)
+					g.world.hunt.trap=0
+					step=84
+			84:
+				if g.sent_ready:
+					g.pos=g.world.trail(93.2,-4.7)
+					step=85
+			85:
+				if saw_fork:
 					g._launch(7)
-					advance()
+					step=82
+					at_step=tm
 			82:
 				if g.sent_ready and tm-at_step>.25 and g.world.speed==0.:
 					click(2)
@@ -165,7 +177,11 @@ func _process(dt):
 			8:
 				if g.screen=="pause":step=81
 			81:
-				if g.screen=="play" and g.holds==0:step=82
+				if g.screen=="play" and g.holds==0:step=84
+			84:
+				if g.deck==0 and g.world.hunt.phase==g.world.hunt.CHARGING and g.world.hunt.blocked_side==-1 and g.world.hunt.trap==0 and g.monster.z<g.pos.z and g.world.hunt.starts[0]==-10.:
+					g.net.send(["fork",g.round_id])
+					step=82
 			82:
 				if g.deck==7 and g.difficulty==0 and g.world.speed==0. and g.pact.state==1 and g.pact.votes[0]==1:
 					click(1)

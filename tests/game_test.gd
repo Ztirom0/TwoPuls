@@ -209,6 +209,60 @@ func run():
 	for j in 50:
 		g._simulate(.016)
 	check(g.pos.z< -25.,"jump over log")
+	# Simulate steering both possible entries, braking and turning back from
+	# the charge, including a small human delay before the reversal.
+	for trap in 2:
+		for side in [-1,1]:
+			g._launch(0,68. if trap==0 else 160.)
+			var hunt=g.world.hunt
+			hunt.trap=trap
+			var start:float=hunt.FORKS[trap]
+			g.movement=Vector2.UP
+			g.sprint_held=true
+			var reacted:=false
+			var switched:=false
+			var taken:=false
+			var delay:=.38
+			var lowest:=100.
+			for frame in 1300:
+				if g.screen!="play":break
+				var d:float=-g.pos.z
+				if d>=start+hunt.LENGTH:break
+				var target_side:int=side
+				var dist:=3.6
+				if hunt.phase==hunt.CHARGING:
+					reacted=true
+					delay-=.016
+					if delay<=0:dist=-3.6
+				elif hunt.phase in [hunt.ROUNDING,hunt.ESCAPED]:
+					switched=true
+					target_side=-side
+					if d>=start+15. and d<start+26.:taken=(g.pos.x-g.world.road(d))*side< -2.6
+				var offset:float=target_side*hunt.split(d+dist)
+				var goal:Vector3=g.world.trail(d+dist,offset)-g.pos
+				g.yaw=atan2(-goal.x,-goal.z)
+				g._simulate(.016)
+				lowest=minf(lowest,g.spacing)
+			check(reacted and switched and taken and hunt.phase==hunt.ESCAPED and g.screen=="play" and -g.pos.z>=start+hunt.LENGTH and lowest>1.05,"reversal %d / %d"%[trap,side])
+	g._launch(0,68.)
+	g.world.hunt.trap=0
+	g.pos=g.world.trail(93.2,4.7)
+	g._simulate(.016)
+	check(g.monster.z<g.pos.z and g.world.hunt.phase==g.world.hunt.CHARGING,"front attack")
+	for frame in 330:
+		if g.screen=="play":g._simulate(.016)
+	check(g.screen=="kill","front capture if players freeze")
+	g._launch(0)
+	g.pos=g.world.trail(9.)
+	g._simulate(.016)
+	var hunt=g.world.hunt
+	check(hunt.starts[0]>0. and hunt.starts[1]==-1.,"first trunk triggers alone")
+	hunt.draw(g.age+.9)
+	var slope:float=hunt.fallen[0].rotation.z
+	hunt.draw(g.age+3.)
+	check(slope>.3 and slope<1. and absf(hunt.fallen[0].rotation.z-PI*.5)<.01,"fall and settle")
+	g._launch(0)
+	check(g.world.hunt.starts[0]==-1. and absf(g.world.hunt.fallen[0].rotation.z)<.001,"fresh trees after retry")
 	for index in 4:
 		g._launch(index)
 		g.safe=false

@@ -78,6 +78,18 @@ func classic():
 	var d:float=-g.pos.z
 	g.movement=Vector2.UP
 	aim(g.goal())
+	if g.deck==0:
+		var hunt=g.world.hunt
+		for i in hunt.FORKS.size():
+			var start:float=hunt.FORKS[i]
+			if d<start-5. or d>=start+hunt.LENGTH:continue
+			var turn:bool=i==hunt.trap and hunt.phase==hunt.CHARGING
+			var side:=1 if i==0 else -1
+			if i==hunt.trap and hunt.phase!=hunt.BEHIND and not turn:side=-hunt.blocked_side
+			var target:=d+(-3.9 if turn else 3.9)
+			var off:float=side*hunt.split(target)
+			if turn and d<start+6.:off=-side*.81
+			aim(g.world.trail(target,off)+Vector3.UP*1.46)
 	var h:Array=g.hurdle
 	var crouch:bool=g.ducked or g.climb>0
 	if not h.is_empty() and h[1] in ["duck","duct"] and h[0]-d<3.7:crouch=true

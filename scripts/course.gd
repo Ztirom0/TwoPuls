@@ -3,7 +3,7 @@ extends RefCounted
 # Negative world Z leads deeper into the plant. Lane gates are solid on
 # one side only. A duct has a climbable lip and a lowered ceiling.
 const TITLES=["FORSTSTRASSE","PRESSWERK","LÜFTUNG","GIESSEREI","WERKSCHUTZ"]
-const LENGTH=[164.,172.,154.,162.,38.]
+const LENGTH=[268.,172.,154.,162.,38.]
 const START_LINES=[
 	"Der Transporter ist verunglückt. Zwei Stimmen im Kopf. Etwas im Wald.",
 	"Das Tor hält nicht lange. Folgt den grünen Leuchten durch die Halle.",
@@ -12,7 +12,7 @@ const START_LINES=[
 	"Die letzte Wache hat es bis hier geschafft. Ihre Waffe liegt noch da."
 ]
 const HAZARDS=[
-	[[25,"jump"],[45,"left"],[61,"duck"],[84,"jump"],[102,"right"],[118,"duck"],[137,"jump"]],
+	[[25,"jump"],[45,"left"],[61,"duck"],[139,"jump"],[154,"duck"],[226,"jump"],[244,"right"],[253,"duck"]],
 	[[16,"right"],[30,"jump"],[45,"duck"],[62,"left"],[73,"jump"],[87,"jump"],[105,"right"],[119,"duck"],[132,"left"],[145,"jump"],[157,"duck"]],
 	[[15,"duct",43],[57,"right"],[67,"jump"],[81,"duct",108],[118,"left"],[130,"duck"],[140,"jump"]],
 	[[13,"jump"],[23,"left"],[36,"duck"],[49,"right"],[60,"jump"],[73,"duck"],[86,"jump"],[101,"duct",121],[132,"right"],[142,"left"],[151,"jump"]],
@@ -54,12 +54,8 @@ static func obstacles(w,index:int):
 		var thick:=3.7 if forest else 4.1
 		match h[1]:
 			"jump":
-				if forest:
-					for k in 2:
-						w.pipe(Vector3(0,.21+.37*k,0),.43,7.8,"pine",1)
-					for x in [-2.4,-1.8,1.8,2.4]:
-						w.pipe(Vector3(x,.58,0),.45,.16,"dim",1)
-				else:
+				# In the forest the entire trunk falls onto the road in real time.
+				if not forest:
 					w.box(Vector3(0,.354,0),Vector3(8.2,.7,.54),"rust")
 					w.box(Vector3(0,.63,.3),Vector3(8.2,.18,.11),"stripe")
 					for x in [-3,-1,1,3]:

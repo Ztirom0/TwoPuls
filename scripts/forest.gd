@@ -1,7 +1,9 @@
 extends "res://scripts/station.gd"
 
 const WOODLAND = preload("res://assets/woodland.gdshader")
-const FOREST_END := 164.
+const FOREST_END := 268.
+const Pursuit=preload("res://scripts/pursuit.gd")
+var hunt:=Pursuit.new()
 const START := -90.
 var booth_light:OmniLight3D
 var window_shape:Node3D
@@ -36,6 +38,7 @@ func _ready():
 	_accident()
 	_approach()
 	_factory()
+	hunt.build(self)
 	preload("res://scripts/course.gd").obstacles(self,0)
 	_flush()
 	for node in get_children():
@@ -92,16 +95,21 @@ func road(d:float) -> float:
 	if d<0.:
 		var bend:=smoothstep(8.,25.,d-START)*(1.-smoothstep(-22.,0.,d))
 		return (4.8*sin(d*.096)+1.4*cos(d*.159))*bend
-	return (-6.6*sin(d*.066)+2.17*sin(d*.138))*smoothstep(4.,28.,d)*(1.-smoothstep(109.,151.,d))
+	var curve:=(-6.6*sin(d*.066)+2.17*sin(d*.138))*smoothstep(4.,28.,d)
+	# Straight sight lines through the islands, winding roads in between.
+	for start in Pursuit.FORKS:
+		var flatten:=smoothstep(start-10.,start+2.,d)*(1.-smoothstep(start+42.,start+56.,d))
+		curve=lerpf(curve,1.04*sin(d*.083),flatten)
+	return curve*(1.-smoothstep(226.,255.,d))
 
 func height(d:float,offset:float) -> float:
-	var slope:=smoothstep(1.7,11.,absf(offset))
+	var slope:=smoothstep(1.7,11.,absf(offset)-Pursuit.split(d))
 	if d<0.:
 		var shoulder:=1.52*slope*(1.15+.49*sin(d*.34+offset))
 		var bank:=smoothstep(-64.,-57.,d)*(1.-smoothstep(-45.,-39.,d))
 		return shoulder+.64*sin(d*.088)*(1.-smoothstep(-21.,0.,d))*smoothstep(-83.,-64.,d)-bank*smoothstep(1.69,3.8,absf(offset))*4.3
 	var hill:=.63*sin(d*.101)+.53*sin(d*.051)
-	return (hill+slope*(1.9+.9*sin(d*.38+offset)+.5*sin(d*.77+offset*1.3)))*(1.-smoothstep(127.,151.,d))
+	return (hill+slope*(1.9+.9*sin(d*.38+offset)+.5*sin(d*.77+offset*1.3)))*(1.-smoothstep(231.,255.,d))
 
 func trail(d:float,offset:=0.) -> Vector3:
 	return Vector3(road(d)+offset,height(d,offset),-d)
@@ -110,11 +118,13 @@ func _ground():
 	var st:=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	const W:=89
-	for i in 605:
+	for i in 815:
 		var d:=i*.5-123.
 		for j in W:
 			var x:float=(j-44)*.5
-			st.set_uv(Vector2(x,d))
+			var fork:=Pursuit.split(d)
+			var rut:=x-signf(x)*fork if not is_zero_approx(x) else fork
+			st.set_uv(Vector2(absf(rut),d))
 			st.add_vertex(trail(d,x))
 			if i>0 and j>0:
 				var p:int=i*W+j
@@ -205,9 +215,9 @@ func _vegetation():
 	trunk.height=15.8
 	units["fir"]=trunk
 	for side in [-1,1]:
-		for i in 690:
-			var d:=rng.randf_range(-117,162)
-			var border:float=3.12+smoothstep(130.,159.,d)*13.6
+		for i in 947:
+			var d:=rng.randf_range(-117,266)
+			var border:float=3.12+Pursuit.split(d)+smoothstep(234.,263.,d)*13.6
 			var offset:float=side*(border+pow(rng.randf(),1.28)*20.)
 			if d<START+8. and side<0 and absf(offset)<7:continue
 			if d>-35 and d< -21 and side>0 and offset<10:continue
@@ -232,9 +242,9 @@ func _vegetation():
 					limb(origin.lerp(end,.66),end+v.cross(Vector3.UP)*.63,.033,bark)
 					if k<3:
 						limb(p+up*.84,p+v*1.24,.23,bark)
-		for j in 2470:
-			var d:=rng.randf_range(-110,160)
-			var off:float=side*(rng.randf_range(1.22,7.8)+smoothstep(139,160,d)*2.1)
+		for j in 3410:
+			var d:=rng.randf_range(-110,264)
+			var off:float=side*(Pursuit.split(d)+rng.randf_range(1.22,7.8)+smoothstep(243,264,d)*2.1)
 			if d>-58. and d< -44.:continue
 			var s:=rng.randf_range(.48,1.4)
 			var p:=trail(d,off)
@@ -245,8 +255,9 @@ func _vegetation():
 				batch("fern","foliage",p,Vector3.ONE*s,rot)
 			else:
 				batch("tuft","moss",p,Vector3.ONE*s,rot)
-	for j in 1810:
-		var p:=trail(rng.randf_range(-103.,161.),rng.randf_range(-1.64,1.64))
+	for j in 2500:
+		var d:=rng.randf_range(-103.,265.)
+		var p:=trail(d,rng.randf_range(-1.64,1.64)+Pursuit.split(d)*(1. if j%2 else -1.))
 		batch("s","rock",p,Vector3(.14,.047,.09)*rng.randf_range(.24,1.47))
 
 
@@ -272,8 +283,8 @@ func _landmarks():
 	box(Vector3(0,2.67,.04),Vector3(1.88,.18,.36),"warm")
 	siren=light(Vector3(.72,2.95,.36),Color("ff341b"),8.,8.)
 	light(Vector3(.46,2.03,2.55),WARM,2.15,5.)
-	for i in 10:
-		var d:=13.+i*15.3
+	for i in 12:
+		var d:float=[13.,32.,48.,66.,73.,126.,145.,162.,216.,234.,248.,258.][i]
 		var side:=1 if i%2 else -1
 		root=Transform3D(Basis.IDENTITY,trail(d,side*2.7))
 		var tall:float=4.8+rng.randf()
@@ -292,7 +303,7 @@ func _landmarks():
 			box(Vector3(0,1.87,.23),Vector3(1.59,.65,.063),"rubber")
 			label(Vector3(0,1.91,.27),"WERK   07",.241,Color("e7debd"))
 			label(Vector3(0,1.68,.27),str(roundi(FOREST_END-d))+" M",.121,Color("e7debd"),null,true)
-		if i in [2,6]:
+		if i in [2,9]:
 			for s in [-1,1]:
 				for j in 14:
 					root=Transform3D(Basis.IDENTITY,trail(d+j*.87,s*2.12))
@@ -361,7 +372,7 @@ func _approach():
 	fog.set_shader_parameter("density",.27)
 	var billow:=QuadMesh.new()
 	billow.size=Vector2(18.,2.55)
-	for i in 44:
+	for i in 63:
 		var distance:=START+float(i)*5.5+rng.randf_range(-1.,1.)
 		var m:=MeshInstance3D.new()
 		m.mesh=billow
@@ -508,8 +519,9 @@ func _factory():
 
 func slide(p:Vector3,delta:Vector3,radius:=.44)->Vector3:
 	var d:=clampf(-p.z-delta.z,START-1.,FOREST_END-1.78)
-	var width:=2.71+smoothstep(134.,152.,d)*4.
-	if absf(d-154.)<.74: width=3.47
+	if Pursuit.in_fork(d):return hunt.constrain(self,p,p.x+delta.x,d)
+	var width:=2.71+smoothstep(238.,256.,d)*4.
+	if absf(d-258.)<.74: width=3.47
 	var off:=clampf(p.x+delta.x-road(d),-width,width)
 	var x:=off+road(d)
 	for tree in trees:

@@ -4,6 +4,7 @@ extends "res://scripts/station.gd"
 # central lane clear for the synchronized collision simulation.
 var fog_sheet:ShaderMaterial
 var open_air:=false
+var cranes:=[]
 
 func _palette():
 	open_air=deck in [11,12,13,17,18]
@@ -16,12 +17,16 @@ func _palette():
 		var mat:ShaderMaterial=paint.steel.duplicate()
 		mat.set_shader_parameter("paint",Color(tone[1]))
 		paint[tone[0]]=mat
-	var incandescent:=StandardMaterial3D.new()
-	incandescent.albedo_color=Color("f34f0a")
-	incandescent.emission_enabled=true
-	incandescent.emission=Color("f35812")
-	incandescent.emission_energy_multiplier=2.8
+	var incandescent:=ShaderMaterial.new()
+	incandescent.shader=preload("res://assets/slag.gdshader")
+	incandescent.set_shader_parameter("flecks",FIELD)
 	paint["molten"]=incandescent
+	var sling:=TorusMesh.new()
+	sling.inner_radius=.37
+	sling.outer_radius=.5
+	sling.rings=18
+	sling.ring_segments=6
+	units["loop"]=sling
 	if open_air:
 		env.background_color=Color("486782" if deck!=12 else "943330")
 		env.background_energy_multiplier=.47
@@ -84,13 +89,58 @@ func _tower(i:int,s:int):
 	_mist(Vector3(x,h+1.5,0),r*4.,6.)
 	var z:float=4.2
 	var base:=h*.41
+	for dx in [-3.78,3.78]:
+		for dz in [-3.33,3.33]:
+			pipe(Vector3(x+dx,(base-23.)*.5,z+dz),.69,base+5.23,"steel")
+		box(Vector3(x+dx,base-10.23,z),Vector3(.91,.61,7.85),"rust")
 	box(Vector3(x,base-5.,z),Vector3(9.,10.4,8.),"wall")
 	for k in 6:
 		for j in 3:
 			box(Vector3(x-4.58*s,base-j*1.72-.8,z+(k-2.5)*1.21),Vector3(.11,.82,.92),"dim" if rng.randf()<.29 else "rubber")
 
+func _gantry(i:int,y:float):
+	# A traveling trolley, articulated cable and claw. The lower limit stays
+	# above head height, even at the bottom of the winch's cycle.
+	box(Vector3(0,y,-.55),Vector3(17.,.25,.25),"steel")
+	var crane:=group(self,root.origin,root.basis.get_euler().y)
+	var carriage:=group(crane,Vector3(0,y-.29,-.23))
+	shape(carriage,"b","oxide",Vector3.ZERO,Vector3(1.47,.45,1.22))
+	shape(carriage,"b","stripe",Vector3(0,-.139,.63),Vector3(1.44,.152,.073))
+	var hook:=group(carriage,Vector3(0,-.26,0))
+	for side in [-1,1]:
+		shape(carriage,"t","steel",Vector3(.456*side,.244,.43),Vector3(.383,.28,.383),Vector3(PI/2,0,0))
+		shape(hook,"t","rust",Vector3(.127*side,-.93,0),Vector3(.063,1.86,.063))
+	var pulley:=group(carriage)
+	shape(pulley,"t","brass",Vector3.ZERO,Vector3(.62,.42,.62),Vector3(PI/2,0,0))
+	shape(pulley,"t","steel",Vector3.ZERO,Vector3(.31,.47,.31),Vector3(PI/2,0,0))
+	shape(pulley,"b","oxide",Vector3(0,-.31,0),Vector3(.29,.49,.25))
+	shape(pulley,"loop","rust",Vector3(0,-.693,0),Vector3.ONE*.642,Vector3(PI/2,0,0))
+	shape(pulley,"t","warm",Vector3(0,.27,0),Vector3(.13,.21,.13))
+	light(Vector3(0,-.27,.39),WARM,1.24,2.4,pulley)
+	cranes.append([crane,carriage,hook,pulley,float(i)])
+
+func animate(t:float,player:Vector3,threat:float):
+	super.animate(t,player,threat)
+	for group_data in cranes:
+		var frame:Node3D=group_data[0]
+		frame.visible=absf(frame.position.z-player.z)<44.
+		if not frame.visible:continue
+		var clock:float=t+group_data[4]
+		var carriage:Node3D=group_data[1]
+		var cable:Node3D=group_data[2]
+		var pulley:Node3D=group_data[3]
+		carriage.position.x=4.5*sin(clock*.57)
+		var length:=1.52+.58*sin(.86*clock)
+		cable.rotation.z=.126*sin(clock*.57-.45)+.03*sin(clock*2.)
+		cable.scale.y=length/1.86
+		pulley.position=cable.transform*Vector3(0,-1.86,0)
+		pulley.rotation.z=cable.rotation.z
+		pulley.rotation.y=.56*sin(clock*1.05)
+
 func _span(i:int,dist:float):
-	if i%4==0:_truss(7.21,21.)
+	if i%4==0:
+		_truss(7.21,21.)
+		if deck==12:_gantry(i,7.21)
 	for s in [-1,1]:
 		var x:float=s*7.93
 		if i%4==0:
@@ -176,6 +226,7 @@ func _containers(i:int,dist:float):
 			light(Vector3(s*3.79,4.,0),WARM,4.18,8.)
 	if i%6==0:
 		_truss(7.,17.)
+		_gantry(i,7.)
 		box(Vector3(0,8.35,0),Vector3(24.,.25,4.),"oxide")
 		box(Vector3(0,6.87,0),Vector3(2.4,.09,.19),"cold")
 		light(Vector3(0,6.11,0),COLD,6.,12.)
@@ -252,6 +303,11 @@ func _smelter(i:int,dist:float):
 			pipe(Vector3(s*6.66,y,0),1.16,dist+2.,"rubber",2)
 		if (i+s)%3==0:
 			pipe(Vector3(s*5.35,3.52,0),2.88,2.6,"steel")
+			for h in [2.41,3.98,4.52]:
+				pipe(Vector3(s*5.35,h,0),3.,.17,"rust")
+			for k in 10:
+				var a:float=k*TAU*.1
+				pipe(Vector3(s*5.35+cos(a)*1.44,3.44,sin(a)*1.44),.111,2.14,"steel")
 			pipe(Vector3(s*5.35,2.14,0),2.45,.21,"molten")
 			pipe(Vector3(s*5.35,1.13,0),.53,2.2,"molten")
 		pipe(Vector3(4.21*s,4.,2.),.38,9.23,"rust")

@@ -170,6 +170,9 @@ func _pass(g,d:float):
 	marker=-1
 	gate+=1
 
+func pursuing(d:float)->bool:
+	return (kind==Trip.COLD and d>length_m*.68 and d<length_m*.9) or (kind==Trip.YARD and second and d>length_m*.37 and d<length_m*.68)
+
 func _ambience(g,d:float,dt:float):
 	if cue<cue_positions.size() and d>cue_positions[cue]:
 		cue+=1
@@ -200,7 +203,7 @@ func _ambience(g,d:float,dt:float):
 		if alarm>0 and alarm<.12 and not g.sliding:
 			_hit(g,23)
 			alarm=0.
-	var pursuit:bool=(kind==Trip.COLD and d>length_m*.68 and d<length_m*.9) or (kind==Trip.YARD and second and d>length_m*.37 and d<length_m*.68)
+	var pursuit:=pursuing(d)
 	if pursuit and not hunting:
 		hunting=true
 		stalk_distance=16.
@@ -209,7 +212,7 @@ func _ambience(g,d:float,dt:float):
 	if pursuit and g.scare<=0:
 		var md:float=-g.monster.z if g.active and g.spacing>0 and -g.monster.z<d else d-stalk_distance
 		if stalk_distance>g.spacing+3.:md=d-stalk_distance
-		md+=dt*(pace*[.64,.77,.85][g.difficulty]+maxf(0.,stalk_distance-14.)*.34)
+		md+=dt*(pace*[.69,.84,.93][g.difficulty]+maxf(0.,stalk_distance-14.)*.34)
 		stalk_distance=d-md
 		g.spacing=stalk_distance
 		g.steps=pace
@@ -258,7 +261,7 @@ func _bridge(g,dir:Vector3,dt:float):
 		elif g.pos.y<=-10.:
 			g._damage(100,true)
 		return
-	var next:Vector3=g.pos+dir*pace*(1.18 if g.sprinting else 1.)*dt
+	var next:Vector3=g.pos+dir*pace*(1.25 if g.sprinting else 1.06)*dt
 	next.z=clampf(next.z,-length_m+1.,2.)
 	var travel:float=-next.z
 	var next_id:=platform
@@ -296,8 +299,7 @@ func advance(g,dt:float):
 	var u:float=1.-g.jumps/g.Course.DURATION
 	var air:float=4.*g.Course.HEIGHT*u*(1.-u)
 	var height:float=.67 if g.sliding else 1.57+air
-	var rate:=pace*(.62 if g.sliding else (1.29 if g.sprinting else .944))
-	if kind==Trip.BRIDGE:rate=pace*(1.18 if g.sprinting else 1.)
+	var rate:=pace*(.68 if g.sliding else (1.41 if g.sprinting else 1.035))
 	if g.stumble>0:rate*=.31
 	if kind==Trip.BRIDGE:
 		move_loads(g.age)
@@ -361,7 +363,7 @@ func advance(g,dt:float):
 			"beam":height=maxf(height,1.96)
 	if g.screen!="play":return
 	g.walk_rate=old.distance_to(g.pos)/maxf(.001,dt) if kind not in [Trip.TRAIN,Trip.BOAT,Trip.DIVE] else 0.
-	g.strider+=g.walk_rate*dt*1.82
+	g._stride(dt)
 	g.eye_height=lerpf(g.eye_height,height,1.-exp(-dt*20.))
 	_ambience(g,-g.pos.z,dt)
 	if -g.pos.z>=length_m-1.6 and not g.falling and g.screen=="play":
