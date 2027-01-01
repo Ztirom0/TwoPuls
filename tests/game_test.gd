@@ -22,12 +22,22 @@ func run():
 			for delay in [0,500,1000,1100,1101]:
 				c.clear()
 				check(c.press(first,hand,1,100)==0,"single")
-				check(c.press(first,3-hand,1,110)==0,"duplicate")
+				check(c.press(first,hand,1,110)==0,"duplicate")
 				check(c.press(1-first,hand,1,100+delay)==(hand if delay<=1100 else 0),"window "+str(delay))
 				c.clear()
 				c.press(first,hand,0,100)
 				check(c.press(1-first,3-hand,0,100+delay)==0,"different")
 				if delay<=1100: check(c.state==c.Result.CONFLICT,"feedback")
+	for id in [0,1]:
+		c.clear()
+		c.press(id,1,3,100,480)
+		c.press(id,2,3,370,480)
+		check(c.votes[id]==2 and c.deadline==580 and c.state==1,"replace a pending mouse choice")
+		check(c.press(1-id,2,3,561)==2,"corrected mouse vote matches")
+		c.clear()
+		c.press(id,1,2,100)
+		c.press(id,2,2,430)
+		check(c.press(1-id,1,2,600)==0 and c.state==3,"replacement cancels opposite vote")
 	c.clear()
 	c.press(0,1,0,1)
 	check(c.press(1,1,2,400)==0 and c.state==c.Result.MOVED,"focus")
@@ -108,19 +118,22 @@ func run():
 	g._press(1,1)
 	check(not g.safe and g.active,"lever starts chase")
 	var hp:int=g.vitality
-	check(g.scare>0 and g.panic==0,"scripted shock has no prompt")
+	check(g.scare>0 and g._focus()==0,"scripted shock has no prompt")
 	g._press(0,1)
 	g._press(1,1)
 	for i in 50:g._simulate(.017)
 	check(g.vitality==hp and g.scare==0,"shock is harmless")
 	g.stun=0.
-	g.monster=g.pos+Vector3.BACK*.73
+	g.monster=g.pos+Vector3.BACK*3.1
 	g._chase(.01)
 	check(not g.flare and g.stun>0. and g.screen=="play","flare consumed")
 	g.stun=0.
+	g.flare=true
 	g.monster=g.pos+Vector3.BACK*.73
 	g._chase(.01)
-	check(g.screen=="kill","caught")
+	g._press(0,1)
+	g._press(1,1)
+	check(g.screen=="kill" and g.pact.state==0,"no defense on capture")
 	g._end("dead")
 	g.command("continue")
 	check(g.deck==0 and g.retries==1,"full restart")
@@ -152,18 +165,35 @@ func run():
 	g.command("continue")
 	check(g.deck==2 and saved_m>0. and absf(g.pos.z+saved_m)<.02,"checkpoint restart")
 	g._launch(0)
-	g.pos=g.world.trail(71.1)
-	g._simulate(.016)
-	check(g.panic>0 and g.window_ms()==750,"ambush")
+	check(g.pos.z>75.,"quiet approach")
+	for i in 480:g._simulate(.033)
+	check(not g.active and g.screen=="play","no timer chase in intro")
+	g.movement=Vector2.UP
+	g._simulate(.033)
+	var normal:float=g.walk_rate
+	g.sprint_held=true
+	g._simulate(.033)
+	check(g.sprinting and g.stamina<1. and g.walk_rate>normal*1.2,"sprint")
+	for i in 170:g._simulate(.033)
+	check(g.winded and not g.sprinting,"exhaustion")
+	g.sprint_held=false
+	g.movement=Vector2.ZERO
+	for i in 340:g._simulate(.033)
+	check(not g.winded and g.stamina==1. and not g.active,"regeneration")
+	g._scare(.55)
 	g._press(0,1)
-	g._press(1,2)
-	check(g.panic>0,"conflict during ambush")
-	g._press(1,g.reaction)
-	g._press(0,g.reaction)
-	check(g.panic==0 and g.stun>1,"deflected ambush")
-	g.pos=g.world.trail(125.1)
-	for i in 140:g._simulate(.016)
-	check(g.panic==0 and g.stumble>0,"late reaction")
+	g._press(1,1)
+	check(g.scare>0 and g.pact.state==0,"cannot skip scare")
+	for i in 40:g._simulate(.016)
+	check(g.vitality==100 and g.screen=="play","scripted scare causes no damage")
+	g.pos=g.world.trail(-51.)
+	g._simulate(.017)
+	check(g.moment==2 and g.landing==0,"bridge noise without sighting")
+	g.yaw=PI
+	g._simulate(.017)
+	check(g.moment==2.5 and g.landing>0. and not g.active,"glance back triggers apparition")
+	for j in 100:g._simulate(.017)
+	check(g.landing==0 and g.vitality==100 and not g.active,"no repeated scare for looking back")
 	g._launch(0)
 	g.pos=g.world.trail(24.)
 	g.movement=Vector2.UP

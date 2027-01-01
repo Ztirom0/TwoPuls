@@ -1,6 +1,8 @@
-# Doppelpuls 0.3
+# Doppelpuls 0.4
 
-Kooperatives Horrorspiel für zwei Personen unter Windows x64. Der Host steuert mit WASD, der Gast schaut mit der Maus. Beide drücken die Leertaste für einen Sprung, halten Shift zum Rutschen und bestätigen Handaktionen mit derselben Maustaste. Eine Partie führt vom verunglückten Transporter durch das Werk 07 bis zum Werkschutz.
+Kooperatives Horrorspiel für zwei Personen unter Windows x64. Der Host steuert mit WASD und sprintet mit Strg oder L3. Der Gast schaut mit der Maus. Beide drücken die Leertaste für einen Sprung, halten Shift zum Rutschen und bestätigen Handaktionen mit derselben Maustaste. Bis die zweite Person antwortet, zählt der letzte eigene Klick. Das Zeitfenster läuft ab der ersten Eingabe.
+
+Die Flucht beginnt beim Transporter im Wald und führt durch das Werk 07 bis zum Werkschutz. Die Jagd beginnt erst, wenn ihr euch auf den Weg zur Fabrik macht. Hat das Wesen euch eingeholt, könnt ihr euch nicht mehr befreien.
 
 ## Spielen
 
@@ -25,11 +27,11 @@ godot --headless -s tests/game_test.gd -- --test --offline
 godot --headless -s tests/playthrough.gd -- --test --offline
 ```
 
-Der Starttest lädt das Hauptmenü und zeichnet alle Abschnitte mit der Grafikkarte. Der vollständige Durchlauf simuliert Bewegung, Blick und zwei getrennte Eingaben bis zum Sieg. Er prüft eine simulierte Spielzeit von mindestens 30 Minuten. Die 19 Abschnitte stehen in `scripts/itinerary.gd`. Für Sprünge, Abwehr, Shotgun und Handaktionen gibt es eigene Zeitfenster. Shift benötigt zwei überlappende Tastendrücke. Für den Netzwerktest zuerst den Host und kurz darauf den Gast in einem weiteren Terminal starten.
+Der Starttest lädt das Hauptmenü und zeichnet alle Abschnitte mit der Grafikkarte. Der vollständige Durchlauf simuliert Bewegung, Blick und zwei getrennte Eingaben bis zum Sieg. Er prüft eine simulierte Spielzeit von mindestens 30 Minuten. Die 19 Abschnitte stehen in `scripts/itinerary.gd`. Für Sprünge, Shotgun und Handaktionen gibt es eigene Zeitfenster. Shift benötigt zwei überlappende Tastendrücke. Für den Netzwerktest zuerst den Host und kurz darauf den Gast in einem weiteren Terminal starten.
 
 ```powershell
 godot --headless -s tests/network_test.gd -- --test --offline --host
 godot --headless -s tests/network_test.gd -- --test --offline --guest
 ```
 
-Dieser Test nutzt zwei Prozesse und ENet auf 127.0.0.1, Port 29871. Er prüft unter anderem die Rollentrennung, Klickkonflikte, Sprünge, zeitversetztes Halten und Loslassen von Shift, Pausen, Checkpoints, Schwierigkeit, Abschnittswechsel und das Shotgun-Finale. Für eine Prüfung des Steam-Transports sind zwei Steam-Konten erforderlich.
+Dieser Test nutzt zwei Prozesse und ENet auf 127.0.0.1, Port 29871. Er prüft unter anderem die Rollentrennung, Sprint und Ausdauer, Klickkorrekturen beider Rollen, Klickkonflikte, Sprünge, zeitversetztes Halten und Loslassen von Shift, Pausen, Checkpoints, Schwierigkeit, Abschnittswechsel und das Shotgun-Finale. Für eine Prüfung des Steam-Transports sind zwei Steam-Konten erforderlich.

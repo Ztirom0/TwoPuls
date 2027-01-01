@@ -2,6 +2,10 @@ extends "res://scripts/station.gd"
 
 const WOODLAND = preload("res://assets/woodland.gdshader")
 const FOREST_END := 164.
+const START := -90.
+var booth_light:OmniLight3D
+var window_shape:Node3D
+var window_neck:Node3D
 var sliding:Node3D
 var rain:GPUParticles3D
 var siren:OmniLight3D
@@ -22,29 +26,34 @@ func _ready():
 		m.set_shader_parameter("surface",data[2])
 		m.set_shader_parameter("flecks",FIELD)
 		paint[data[0]]=m
+	var needles:=ShaderMaterial.new()
+	needles.shader=preload("res://assets/spruce.gdshader")
+	needles.set_shader_parameter("flecks",FIELD)
+	paint["needle"]=needles
 	_ground()
 	_vegetation()
 	_landmarks()
 	_accident()
+	_approach()
 	_factory()
 	preload("res://scripts/course.gd").obstacles(self,0)
 	_flush()
 	for node in get_children():
-		if node is MultiMeshInstance3D: node.visibility_range_end=86.
+		if node is MultiMeshInstance3D: node.visibility_range_end=62. if node.multimesh.mesh==units.bough else 79.
 	root=Transform3D.IDENTITY
 
 func _outside():
-	env.background_color=Color("426378")
+	env.background_color=Color("527891")
 	env.background_energy_multiplier=.59
-	env.fog_light_color=Color("5c8192")
+	env.fog_light_color=Color("577b8c")
 	env.fog_density=.024
 	env.fog_light_energy=.41
 	env.fog_sky_affect=.82
 	env.volumetric_fog_length=65.
-	env.volumetric_fog_density=.018
+	env.volumetric_fog_density=.022
 	env.volumetric_fog_albedo=Color("739aaa")
 	env.ambient_light_color=Color("88b9d1")
-	env.ambient_light_energy=.21
+	env.ambient_light_energy=.152
 	env.tonemap_exposure=1.35
 	moon=DirectionalLight3D.new()
 	add_child(moon)
@@ -80,10 +89,17 @@ func _outside():
 	rain.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func road(d:float) -> float:
+	if d<0.:
+		var bend:=smoothstep(8.,25.,d-START)*(1.-smoothstep(-22.,0.,d))
+		return (4.8*sin(d*.096)+1.4*cos(d*.159))*bend
 	return (-6.6*sin(d*.066)+2.17*sin(d*.138))*smoothstep(4.,28.,d)*(1.-smoothstep(109.,151.,d))
 
 func height(d:float,offset:float) -> float:
 	var slope:=smoothstep(1.7,11.,absf(offset))
+	if d<0.:
+		var shoulder:=1.52*slope*(1.15+.49*sin(d*.34+offset))
+		var bank:=smoothstep(-64.,-57.,d)*(1.-smoothstep(-45.,-39.,d))
+		return shoulder+.64*sin(d*.088)*(1.-smoothstep(-21.,0.,d))*smoothstep(-83.,-64.,d)-bank*smoothstep(1.69,3.8,absf(offset))*4.3
 	var hill:=.63*sin(d*.101)+.53*sin(d*.051)
 	return (hill+slope*(1.9+.9*sin(d*.38+offset)+.5*sin(d*.77+offset*1.3)))*(1.-smoothstep(127.,151.,d))
 
@@ -94,8 +110,8 @@ func _ground():
 	var st:=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	const W:=89
-	for i in 417:
-		var d:=i*.5-29.
+	for i in 605:
+		var d:=i*.5-123.
 		for j in W:
 			var x:float=(j-44)*.5
 			st.set_uv(Vector2(x,d))
@@ -151,10 +167,37 @@ func limb(a:Vector3,b:Vector3,width:float,mat:String):
 	var delta:=b-a
 	batch("t",mat,(a+b)*.5,Vector3(width,delta.length()+.017,width),Basis(Quaternion(Vector3.UP,delta.normalized())).get_euler())
 
+func _spruce()->ArrayMesh:
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 69:
+		var t:=float(i)/69.
+		var dir:=Vector3.RIGHT.rotated(Vector3.UP,i*2.39+rng.randf_range(-.42,.42))
+		var across:=dir.cross(Vector3.UP)
+		var base:=Vector3.UP*(2.45+t*13.47)
+		var reach:float=(1.09-t)*rng.randf_range(1.56,3.31)
+		var shade:=rng.randf_range(.52,1.14)
+		var drop:=rng.randf_range(.05,.46)
+		# Two sloping fans share a curved spine. The outer twigs hang low
+		# and twist further down as the bough gathers water.
+		for side in [-1,1]:
+			for j in 3:
+				for z in [Vector2(0,0),Vector2(0,1),Vector2(1,0),Vector2(1,0),Vector2(0,1),Vector2(1,1)]:
+					var u:float=(float(j)+z.x)/3.
+					var pos:Vector3=base+dir*reach*u+Vector3.UP*(u*.135-drop*sin(PI*u))*reach
+					var w:float=(.042+.181*sin(u*PI))*reach
+					pos+=across*side*z.y*w
+					pos.y-=z.y*w*(.55+drop+.27*sin(i*3.+4.*u+side))
+					st.set_color(Color(shade,shade,shade))
+					st.set_uv(Vector2(u,.5+.5*z.y*side))
+					st.add_vertex(pos)
+	st.generate_normals()
+	return st.commit()
+
 func _vegetation():
 	units["tuft"]=_spray(true,false)
 	units["fern"]=_spray(false,true)
-	units["bough"]=_spray(false,false)
+	units["bough"]=_spruce()
 	var trunk:=CylinderMesh.new()
 	trunk.top_radius=.042
 	trunk.bottom_radius=.35
@@ -162,11 +205,13 @@ func _vegetation():
 	trunk.height=15.8
 	units["fir"]=trunk
 	for side in [-1,1]:
-		for i in 445:
-			var d:=rng.randf_range(-24,162)
+		for i in 690:
+			var d:=rng.randf_range(-117,162)
 			var border:float=3.12+smoothstep(130.,159.,d)*13.6
 			var offset:float=side*(border+pow(rng.randf(),1.28)*20.)
-			if d<5 and side<0 and absf(offset)<7: continue
+			if d<START+8. and side<0 and absf(offset)<7:continue
+			if d>-35 and d< -21 and side>0 and offset<10:continue
+			if d>-58 and d< -43 and absf(offset)<8:continue
 			var p:=trail(d,offset)-Vector3.UP*.28
 			var size_factor:=rng.randf_range(.57,1.52)
 			var birch:=rng.randf()<.21
@@ -187,9 +232,10 @@ func _vegetation():
 					limb(origin.lerp(end,.66),end+v.cross(Vector3.UP)*.63,.033,bark)
 					if k<3:
 						limb(p+up*.84,p+v*1.24,.23,bark)
-		for j in 1580:
-			var d:=rng.randf_range(-13,160)
+		for j in 2470:
+			var d:=rng.randf_range(-110,160)
 			var off:float=side*(rng.randf_range(1.22,7.8)+smoothstep(139,160,d)*2.1)
+			if d>-58. and d< -44.:continue
 			var s:=rng.randf_range(.48,1.4)
 			var p:=trail(d,off)
 			var rot:=Vector3(0,rng.randf()*TAU,0)
@@ -199,14 +245,14 @@ func _vegetation():
 				batch("fern","foliage",p,Vector3.ONE*s,rot)
 			else:
 				batch("tuft","moss",p,Vector3.ONE*s,rot)
-	for j in 1162:
-		var p:=trail(rng.randf_range(-12.,161.),rng.randf_range(-1.64,1.64))
+	for j in 1810:
+		var p:=trail(rng.randf_range(-103.,161.),rng.randf_range(-1.64,1.64))
 		batch("s","rock",p,Vector3(.14,.047,.09)*rng.randf_range(.24,1.47))
 
 
 func _landmarks():
 	# Abandoned patient transport, open rear and a failing warning lamp.
-	root=Transform3D(Basis.from_euler(Vector3(-.072,-.53,.125)),trail(4.,-3.68))
+	root=Transform3D(Basis.from_euler(Vector3(-.072,-.53,.125)),trail(START+4.,-3.68)-Vector3.UP*.235)
 	box(Vector3(0,.64,0),Vector3(2.39,.38,5.23),"steel")
 	box(Vector3(0,1.08,-1.98),Vector3(2.3,.99,1.58),"wall")
 	box(Vector3(0,1.87,-1.56),Vector3(2.21,.82,.22),"rubber",Vector3(-.17,0,0))
@@ -256,7 +302,7 @@ func _landmarks():
 	root=Transform3D.IDENTITY
 
 func _accident():
-	root=Transform3D(Basis.from_euler(Vector3(-.072,-.53,.125)),trail(4.,-3.68))
+	root=Transform3D(Basis.from_euler(Vector3(-.072,-.53,.125)),trail(START+4.,-3.68)-Vector3.UP*.235)
 	for side in [-1,1]:
 		for z in [-.94,.18,1.33]:
 			box(Vector3(1.20*side,2.073,z),Vector3(.04,.57,.99),"steel")
@@ -271,13 +317,13 @@ func _accident():
 	label(Vector3(0,0,.043),"WERK 07   /   TRANSPORT 02",.158,Color("282724"))
 	wreck_glow=light(Vector3(0,.92,.59),Color("ff3b16"),3.,5.)
 	wreck_glow.light_volumetric_fog_energy=2.2
-	root=Transform3D(Basis.from_euler(Vector3(.08,-.32,-.05)),trail(5.43,1.41))
+	root=Transform3D(Basis.from_euler(Vector3(.08,-.32,-.05)),trail(START+5.43,1.41))
 	box(Vector3(0,.17,0),Vector3(.62,.31,.48),"red")
 	box(Vector3(0,.33,0),Vector3(.64,.056,.5),"cloth")
 	for dim in [Vector3(.29,.076,.02),Vector3(.083,.24,.02)]:box(Vector3(0,.18,.25),dim,"wall")
 	for x in [-.21,.21]:box(Vector3(x,.26,.25),Vector3(.063,.11,.04),"brass")
 	for j in 17:
-		var p:=trail(rng.randf_range(3.,11.),rng.randf_range(.27,1.77))
+		var p:=trail(START+rng.randf_range(3.,11.),rng.randf_range(.27,1.77))
 		root=Transform3D(Basis.from_euler(Vector3(.05,rng.randf_range(0.,6.),0)),p)
 		if j%3==0:
 			box(Vector3(0,.027,0),Vector3(.222,.008,.288),"cloth")
@@ -286,23 +332,121 @@ func _accident():
 			pipe(Vector3(0,.042,0),.057,.18,"wall",1)
 			pipe(Vector3(.093,.042,0),.065,.047,"red",1)
 	for index in 27:
-		var d:=6.6+index*.47
+		var d:=START+6.6+index*.47
 		root=Transform3D(Basis(Vector3.UP,sin(d*.52)*.64),trail(d,.71*sin(.46*d)+.13*(-1 if index%2 else 1)))
 		batch("s","dark",Vector3(0,.011,0),Vector3(.19,.035,.43))
 		for toe in 3:batch("s","rust",Vector3(-.078+toe*.078,.02,-.247),Vector3(.049,.03,.109))
-	root=Transform3D(Basis.IDENTITY,trail(10.3,1.62))
+	root=Transform3D(Basis.IDENTITY,trail(START+10.3,1.62))
 	pipe(Vector3(0,.125,0),.064,.44,"red",1)
 	pipe(Vector3(.23,.125,0),.071,.18,"warm",1)
 	var flare_light:=light(Vector3(.25,.32,0),Color("ff3510"),3.65,5.25)
 	flare_light.light_volumetric_fog_energy=4.2
 	flickers.append([flare_light,3.8,1.8])
-	watching=group(self,trail(15.,-.9)+Vector3.UP*2.35)
+	watching=group(self,trail(START+15.,-.9)+Vector3.UP*2.35)
 	for side in [-1,1]:
 		shape(watching,"s","eye",Vector3(.065*side,0,0),Vector3(.042,.024,.036))
 	shape(watching,"s","dark",Vector3(0,-.02,-.16),Vector3(.36,.44,.28))
 	shape(watching,"s","dark",Vector3(0,-.69,-.21),Vector3(.66,1.17,.43))
 	for side in [-1,1]:
-		shape(watching,"t","dark",Vector3(.4*side,-.96,-.3),Vector3(.109,1.44,.109),Vector3(0,0,side*.13))
+		shape(watching,"s","dark",Vector3(.4*side,-.96,-.3),Vector3(.109,1.44,.109),Vector3(0,0,side*.13))
+		shape(watching,"s","dark",Vector3(.14*side,-1.7,-.21),Vector3(.146,1.44,.173),Vector3(0,0,side*.11))
+		for j in 4:
+			shape(watching,"s","dark",Vector3((.46+.031*j)*side,-1.75,-.26),Vector3(.026,.38,.032),Vector3(.34,0,side*(j-1)*.12))
+
+func _approach():
+	# Layers of low mist, old power lines and trail markers leading to the creek.
+	var fog:=ShaderMaterial.new()
+	fog.shader=preload("res://assets/vapour.gdshader")
+	fog.set_shader_parameter("flecks",FIELD)
+	fog.set_shader_parameter("density",.27)
+	var billow:=QuadMesh.new()
+	billow.size=Vector2(18.,2.55)
+	for i in 44:
+		var distance:=START+float(i)*5.5+rng.randf_range(-1.,1.)
+		var m:=MeshInstance3D.new()
+		m.mesh=billow
+		m.material_override=fog
+		m.position=trail(distance,rng.randf_range(-3.,3.))+Vector3.UP*rng.randf_range(.27,.96)
+		m.rotation.y=rng.randf_range(-.93,.93)
+		m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.visibility_range_end=55.
+		add_child(m)
+	root=Transform3D.IDENTITY
+	for i in 6:
+		var d:float=-85.+i*17.
+		var a:=trail(d,-3.35)
+		var b:=trail(d+17.,-3.35)
+		pipe(a+Vector3.UP*3.58,.22,7.23,"pine")
+		box(a+Vector3.UP*6.86,Vector3(2.4,.15,.16),"pine")
+		for side in [-1,1]:
+			var p:Vector3=a+Vector3.UP*7.09+Vector3.RIGHT*(.91*side)
+			pipe(p,.13,.36,"steel")
+			for j in 8:
+				var u:=float(j+1)*.125
+				var q:Vector3=a.lerp(b,u)+Vector3.UP*(7.09-sin(PI*u)*1.03)+Vector3.RIGHT*(.91*side)
+				limb(p,q,.028,"rubber")
+				p=q
+		box(a+Vector3.UP*1.35,Vector3(.34,.14,.31),"dim")
+	# The road narrows to a plank bridge above a cold channel.
+	var water:=ShaderMaterial.new()
+	water.shader=preload("res://assets/current.gdshader")
+	water.set_shader_parameter("field_tex",FIELD)
+	paint["creek"]=water
+	root=Transform3D(Basis.IDENTITY,trail(-51.))
+	box(Vector3(0,-1.34,0),Vector3(29.,.13,11.3),"creek")
+	for i in 40:
+		var d:float=-58.+float(i)*.35
+		var p:=trail(d)
+		var q:=trail(d+.35)
+		root=Transform3D(Basis.IDENTITY,(p+q)*.5)
+		box(Vector3(0,.004,0),Vector3(3.96,.14,.329),"pine",Vector3(.044*sin(i*.78),0,0))
+		for s in [-1,1]:
+			if i%4==0:
+				pipe(Vector3(1.81*s,-.68,0),.145,3.83,"pine")
+				box(Vector3(1.81*s,1.12,0),Vector3(.16,.075,.16),"dim")
+			for y in [.38,.96]:
+				limb(p-root.origin+Vector3(1.81*s,y,0),q-root.origin+Vector3(1.81*s,y,0),.072,"rust")
+		if i in [3,36]:light(Vector3(1.51,1.36,0),Color("7bc8d4"),1.17,4.6)
+	# A brief silhouette is visible inside a lit guard booth on the bend.
+	root=Transform3D(Basis(Vector3.UP,-.83),trail(-28.,5.28))
+	box(Vector3(0,.61,0),Vector3(4.,1.4,3.3),"rust")
+	box(Vector3(0,2.1,-1.57),Vector3(4.,2.,.18),"pine")
+	for s in [-1,1]:
+		box(Vector3(s*1.91,2.18,0),Vector3(.18,1.96,3.3),"steel")
+		for x in [.65,1.89]:
+			box(Vector3(s*x,2.09,1.53),Vector3(.091,1.89,.1),"steel")
+	for j in 9:box(Vector3(0,.07+.139*j,1.65),Vector3(3.89,.034,.075),"pine")
+	box(Vector3(0,3.14,0),Vector3(4.7,.3,4.),"steel",Vector3(-.059,0,0))
+	label(Vector3(0,.93,1.7),"PFÖRTNER",.26,Color("d4c5a1"))
+	box(Vector3(0,2.89,-1.17),Vector3(1.21,.08,.19),"warm")
+	booth_light=light(Vector3(0,2.48,-.87),Color("ff863c"),2.7,4.65)
+	var shadow:=StandardMaterial3D.new()
+	shadow.albedo_color=Color("050507")
+	shadow.roughness=1.
+	shadow.metallic_specular=0.
+	paint["silhouette"]=shadow
+	window_shape=group(self,root*Vector3(.03,1.48,.96),-.83)
+	window_neck=group(window_shape,Vector3(.04,.47,.02))
+	shape(window_neck,"s","silhouette",Vector3(0,.14,0),Vector3(.153,.46,.159))
+	shape(window_neck,"s","silhouette",Vector3(.021,.34,.06),Vector3(.284,.386,.34))
+	shape(window_neck,"s","silhouette",Vector3(.015,.259,.14),Vector3(.204,.315,.225))
+	shape(window_shape,"s","silhouette",Vector3(0,.14,0),Vector3(.44,.95,.27),Vector3(.15,0,-.12))
+	shape(window_shape,"s","silhouette",Vector3(.012,.39,0),Vector3(.72,.23,.27),Vector3(.15,0,-.12))
+	for s in [-1,1]:
+		shape(window_shape,"s","silhouette",Vector3(.34*s,.13,.09),Vector3(.129,.64,.14),Vector3(-.25,0,.26*s))
+		shape(window_shape,"s","silhouette",Vector3(.43*s,-.085,.467),Vector3(.119,.125,.71),Vector3(.12,0,.04*s))
+		for j in 4:
+			shape(window_shape,"s","silhouette",Vector3((.376+.037*j)*s,-.181,.791),Vector3(.03,.24-.028*j,.045),Vector3(-.22,0,.09*s))
+	root=Transform3D.IDENTITY
+	for i in 8:
+		var d:=float(i)*10.4-81.
+		var s:float=1. if i%2 else -1.
+		root=Transform3D(Basis.IDENTITY,trail(d,s*2.39))
+		if d< -58. or d> -44.:
+			pipe(Vector3(0,.58,0),.091,1.24,"pine")
+			box(Vector3(0,1.06,0),Vector3(.17,.18,.13),"rust")
+			box(Vector3(0,1.06,.08),Vector3(.115,.114,.05),"dim")
+			if i in [1,5,7]:light(Vector3(0,1.07,.26),Color("ffd593"),1.71,4.)
 
 func _factory():
 	root=Transform3D(Basis.IDENTITY,Vector3(0,0,-FOREST_END))
@@ -363,7 +507,7 @@ func _factory():
 	targets.append(root*Vector3(0,1.37,.8))
 
 func slide(p:Vector3,delta:Vector3,radius:=.44)->Vector3:
-	var d:=clampf(-p.z-delta.z,-6.,FOREST_END-1.78)
+	var d:=clampf(-p.z-delta.z,START-1.,FOREST_END-1.78)
 	var width:=2.71+smoothstep(134.,152.,d)*4.
 	if absf(d-154.)<.74: width=3.47
 	var off:=clampf(p.x+delta.x-road(d),-width,width)
@@ -375,7 +519,8 @@ func slide(p:Vector3,delta:Vector3,radius:=.44)->Vector3:
 			var move:Vector2=diff.normalized()*(tree.z+radius)
 			x=tree.x+move.x
 			d=tree.y+move.y
-	if d<7.34 and d>1.2: x=maxf(x,-1.86)
+	if d<START+7.34 and d>START+1.2:x=maxf(x,-1.86)
+	if d>=-58. and d<=-44.:x=clampf(x,road(d)-1.44,road(d)+1.44)
 	return trail(d,x-road(d))
 
 func clear_line(a:Vector3,b:Vector3)->bool:
@@ -385,7 +530,10 @@ func animate(t:float,player:Vector3,threat:float):
 	super.animate(t,player,threat)
 	siren.light_energy=8. if sin(t*6.9)>.36 else .34
 	wreck_glow.light_energy=3.1 if sin(t*6.9)>.43 else .27
-	watching.visible=player.z> -6.8 and not (sin(t*3.)>.993)
+	window_shape.visible=player.z>33.
+	window_neck.rotation.z=-.45-.29*smoothstep(37.,42.,player.z)+.037*sin(t*4.1)
+	booth_light.light_energy=2.7 if absf(player.z-30.)>4.5 else .026
+	watching.visible=player.z> -START-6.8 and not (sin(t*3.)>.993)
 	watching.rotation.z=.085*sin(t*1.6)
 	rain.position=player+Vector3.UP*5.2
 	rain.visible=env.volumetric_fog_enabled

@@ -161,7 +161,7 @@ func _menu():
 			txt(x-5,226,"DOPPEL",146,PAPER,true)
 			var dx:float=BOLD.get_string_size("DOPPEL",HORIZONTAL_ALIGNMENT_LEFT,-1,146).x
 			txt(x-5+dx,226,"PULS",146,ORANGE,true)
-			txt(x,273,"ZWEI STIMMEN. EIN KÖRPER.",19,PAPER)
+			txt(x,273,"WERK 07",19,PAPER)
 			txt(1343,73,"WERK  07     /     KAMERA  03",14,MUTE,false,2)
 			line(1364,54,1364,87,MUTE,2)
 			line(1331,54,1364,54,MUTE,2)
@@ -191,10 +191,10 @@ func _menu():
 			if selected==5:_timing(684,280)
 			else:_roles(684,236)
 			var desc=[
-				["LINKER STICK  ·  LB/RB  ·  A/X","MAUS  ·  LINKS/RECHTS  ·  LEERTASTE/SHIFT"],
-				["PAD 1   LINKER STICK  ·  LB / RB","PAD 2   RECHTER STICK  ·  LB / RB"],
-				["TASTATUR 1   WASD  ·  Q / E","TASTATUR 2   PFEILE ODER MAUS  ·  Q / E"],
-				["WASD  ·  Q/E  ·  LEERTASTE  ·  SHIFT","MAUS  ·  LINKS/RECHTS  ·  ENTER  ·  STRG"],
+				["LINKER STICK  ·  L3  ·  LB/RB  ·  A/X","MAUS  ·  LINKS/RECHTS  ·  LEERTASTE/SHIFT"],
+				["PAD 1   LINKER STICK  ·  L3  ·  LB / RB","PAD 2   RECHTER STICK  ·  LB / RB"],
+				["TASTATUR 1   WASD  ·  STRG  ·  Q / E","TASTATUR 2   PFEILE ODER MAUS  ·  Q / E"],
+				["WASD  ·  ALT  ·  Q/E  ·  LEERTASTE  ·  SHIFT","MAUS  ·  LINKS/RECHTS  ·  ENTER  ·  STRG"],
 				["Ohne Checkpoints beginnt ihr nach dem Tod","wieder am verunglückten Transporter."],["",""],["",""]][selected]
 			txt(684,332,desc[0],17,PAPER)
 			txt(684,448,desc[1],17,PAPER)
@@ -210,40 +210,38 @@ func _menu():
 			txt(x,625,"Mit ← / → ändern oder linke / rechte Hälfte anklicken.",16,MUTE)
 		"help":
 			_roles(x,210)
-			txt(x,309,"WASD bewegt euch relativ zur Blickrichtung.",17,PAPER)
+			txt(x,309,"WASD   Laufen      STRG / L3   Sprinten",17,PAPER)
 			txt(x,425,"Bewegt die Maus, um zu schauen und zu zielen.",17,PAPER)
 			txt(x,505,"BEIDE  /  MAUSTASTEN",28,ORANGE,true)
-			txt(x,543,"Wählt dieselbe Hand im Zeitfenster der Lobby.",17,PAPER)
-			txt(x,575,"Verschiedene Klicks heben sich auf.",17,PAPER)
+			txt(x,543,"Gleiche Taste, gleiches Ziel.",17,PAPER)
+			txt(x,575,"Bis zur Antwort zählt die letzte Maustaste.",17,PAPER)
 			txt(760,252,"AUF DER FLUCHT",31,PAPER,true)
 			txt(760,309,"LEERTASTE   Gemeinsam springen",18,ICE)
 			txt(760,351,"SHIFT       Beide zum Rutschen halten",18,ORANGE)
 			txt(760,404,"Beide halten auch im Schacht gedrückt.",17,PAPER)
-			txt(760,455,"Die Shotgun braucht präzises Timing.",17,PAPER)
+			txt(760,455,"SHOTGUN",17,PAPER)
 			txt(760,498,"Links schießen, rechts nachladen.",17,PAPER)
 			txt(760,571,"ESC    Pause für beide",17,MUTE)
 			top=651
 		"pause":
 			txt(x,249,g.level_title(),21,ORANGE)
-			txt(x,296,"Beide Spieler sind angehalten.",17,MUTE)
+			txt(x,296,g.LEVELS[g.difficulty],17,MUTE)
 			top=373
 			txt(733,260,"CHECKPOINTS   "+("AN" if g.checkpoints else "AUS"),22,GREEN if g.checkpoints else ORANGE)
 			txt(733,314,g.lesson_key(1)+"   /   SPRINGEN",18,PAPER)
 			txt(733,356,g.lesson_key(2)+"   /   RUTSCHEN UND KRIECHEN",18,PAPER)
 			txt(733,421,"RECHTS   Tor öffnen oder Waffe nehmen",18,ICE)
-			txt(733,523,g.LEVELS[g.difficulty],18,ICE)
-			txt(733,470,"Beachtet die Handanzeige am Schalter.",17,MUTE)
+			txt(733,523,("ALT" if g.mode=="local" and g.layout=="shared" else "STRG / L3")+"   /   SPRINT",18,ICE)
+			txt(733,470,"LINKS   Notfackel nehmen",17,MUTE)
 		"dead","won":
 			txt(x,245,g.level_title(),22,ORANGE)
 			var lines:Array
 			if g.screen=="won":
 				lines=["Drei Treffer. Das Wesen rührt sich nicht mehr.","Im Morgenlicht steht ihr wieder auf der Straße."]
 			elif g.fall_death:
-				lines=["Ihr seid in die Tiefe gestürzt.","Lasst euch für den Anlauf etwas Platz."]
-			elif g.deck==4:
-				lines=["Zielt auf Kopf oder Brust. Nach jedem Schuss","müsst ihr beide rechts nachladen. %d ms!"%g.window_ms()]
+				lines=["Abgestürzt.",""]
 			else:
-				lines=["Er hat euch eingeholt. Sagt die Richtung an,","bevor ihr springt oder unter Rohren durchtaucht."]
+				lines=["",""]
 			for i in lines.size(): txt(x,316+i*34,lines[i],19,PAPER)
 			txt(x,424,"NEUSTARTS   %d      ZEIT   %02d:%02d" % [g.retries,int(g.elapsed/60),int(g.elapsed)%60],17,ICE)
 			txt(x,462,"SYNCHRON   %d      ABBRÜCHE   %d" % [g.matches,g.clashes],16,PAPER)
@@ -256,12 +254,12 @@ func _menu():
 	line(x,737,637,737,Color(.7,.82,.83,.21))
 	draw_circle(Vector2(x+5,766),4,GREEN if g.net.available else ORANGE)
 	txt(x+21,772,"STEAM VERBUNDEN" if g.net.available else "STEAM OFFLINE",14,MUTE)
-	txt(637,772,"BUILD  0.3    /    WINDOWS",14,MUTE,false,2)
+	txt(637,772,"BUILD  0.4    /    WINDOWS",14,MUTE,false,2)
 
 func _timing(x:int,y:int):
 	txt(x,y,g.LEVELS[g.difficulty],32,ORANGE,true)
-	for i in 4:
-		txt(x,y+47+i*35,["Hände","Sprung","Abwehr","Shotgun"][i],18,PAPER)
+	for i in 3:
+		txt(x,y+47+i*35,["Hände","Sprung","Shotgun"][i],18,PAPER)
 		txt(x+350,y+47+i*35,str(g.WINDOWS[g.difficulty][i])+" ms",18,ICE,false,2)
 
 func _roles(x,y):
@@ -285,128 +283,85 @@ func _buttons(x,top,width,gap):
 			txt(x+width-55,y+33,g.setting(i),19,INK if sel else ICE,false,2)
 
 func _play():
-	var time:float=g.t
-	var hand:int=g.pact.state
-	var tremor:=hand==C.Result.CONFLICT
-	var shake:=Vector2(sin(time*94)*9,cos(time*79)*4) if tremor else Vector2.ZERO
-	var color:Color=ORANGE if tremor or hand in [C.Result.MOVED,C.Result.TIMEOUT] else (GREEN if hand==C.Result.MATCH else PAPER)
-	var objective:String=["Erreicht die Fabrik.","Erreicht die Kranhalle.","Durchquert die Lüftung.","Flieht zum Werkschutz.","Tötet das Wesen."][g.deck] if g.deck<5 else g.Trip.objective(g.world.kind)
-	if g.deck==1 and -g.pos.z>=g.Course.BELT_START-4 and -g.pos.z<g.Course.BELT_END:
-		objective="Band zieht links! Gegensteuern."
-	if g.safe and g.deck!=2:objective="Sucht "+("den Hauptschalter." if g.deck==1 else ("die Kühlpumpe." if g.deck==3 else "die Shotgun."))
-	txt(44,56,g.level_title(),25,PAPER,true)
-	txt(45,83,objective,16,PAPER)
+	if g.health<=0 or g.scare>0 or g.start_fade>.06 or g.curtain>.35:return
+	var focus:int=g._focus()
+	var intro:bool=g.deck==0 and not g.active
+	if not intro or g.vitality<100:
+		var tint:Color=ORANGE if g.vitality<=35 else Color(.82,.89,.83,.76)
+		heartbeat(43,750,31,tint,7.)
+		rect(86,748,121,4,Color(.02,.04,.05,.74))
+		rect(86,748,1.21*g.vitality,4,tint)
+		if g.flare:draw_circle(Vector2(223,750),3.7,ORANGE)
+	if g.stamina<.998 or g.sprinting:
+		var stamina_color:=ORANGE if g.stamina<.3 else ICE
+		for i in 3:
+			line(48+i*7,776,54+i*7,766,stamina_color,2)
+		rect(86,769,121,4,DARK)
+		rect(86,769,121*g.stamina,4,stamina_color)
 	if g.deck>=5:g.world.overlay(self,g)
-	elif g.safe:
-		txt(45,115,"SICHERER BEREICH",18,GREEN,true)
-	elif g.active and g.health>0:
-		var ratio:float=clampf(g.spacing/22.,0.,1.)
-		rect(45,103,175,4,Color(.11,.12,.13,.8))
-		rect(45,103,175*ratio,4,ORANGE if ratio<.45 else ICE)
-		txt(45,131,"ABSTAND   %02d M"%maxi(0,roundi(g.spacing)),15,PAPER)
-	txt(1395,56,"KÖRPER  +  BLICK" if g.mode=="local" else ("01   KÖRPER" if g.mode=="host" else "02   BLICK"),22,ICE,true,2)
-	txt(1394,84,"CHECKPOINTS   "+("AN" if g.checkpoints else "AUS"),15,MUTE,false,2)
-	var hp_color:Color=GREEN if g.vitality>35 else ORANGE
-	txt(1395,117,"LEBEN   %03d"%g.vitality,16,hp_color,false,2)
-	rect(1245,126,150,5,DARK)
-	rect(1245,126,1.5*g.vitality,5,hp_color)
-	if g.flare:txt(45,161,"NOTFACKEL   /   BEREIT",15,ORANGE)
-	if g.health<=0:
-		txt(720,635,"DREI TREFFER   /   ZIEL ELIMINIERT",28,PAPER,true,1)
-		return
-	var v:Vector3=g.goal()-g.pos
-	var a:=wrapf(atan2(v.x,-v.z)+g.yaw,-PI,PI)
-	if (g.safe and g.deck!=2) or (g.armed and absf(a)>.77):
-		var p:=Vector2(720+clampf(a*185.,-244,244),64)
-		draw_polyline(PackedVector2Array([p+Vector2(-8,5).rotated(a),p+Vector2(0,-6).rotated(a),p+Vector2(8,5).rotated(a)]),GREEN if g.safe else ORANGE,3.,true)
-		if g.safe and g.deck!=2:txt(p.x,p.y+27,str(ceili(v.length()))+" m",15,ICE,false,1)
-	if g.armed:
+	if g.story_time>0:
+		_prompt(g.story_line,111)
+	elif g.notice_time>0:txt(1391,753,g.notice,16,Color(ICE,minf(1.,g.notice_time*2.)),false,2)
+	if g.tutorial>0:
+		var key:String=g.lesson_key(g.tutorial)
+		var who:="Beide " if g.mode!="local" or g.layout in ["pads","twins"] else ""
+		_prompt(who+key+("   ·   Springen" if g.tutorial==1 else " halten   ·   Rutschen"),567)
+	elif g.armed:
 		var c:=ORANGE if g.on_target() else PAPER
 		for i in 4:
 			var vec:=Vector2.UP.rotated(i*PI*.5)
-			draw_line(Vector2(720,405)+vec*9,Vector2(720,405)+vec*19,c,2.,true)
-		for j in 3:
-			rect(670+35*j,94,30,6,ORANGE if j<g.health else DARK)
-	else:
-		draw_circle(Vector2(720,405),4,Color(0,0,0,.7))
-		draw_circle(Vector2(720,405),2.3,PAPER)
-	var label:=""
-	var key:=0
-	var urgent:=false
-	var focus:int=g._focus()
-	if g.scare>0:return
-	if g.tutorial==1:
-		label="SPRINGEN   /   BEIDE "+g.lesson_key(1)
-		urgent=true
-	elif g.tutorial==2:
-		label="RUTSCHEN   /   BEIDE "+g.lesson_key(2)+" HALTEN"
-		urgent=true
-	elif g.panic>0:
-		label="ABWEHREN"
-		key=g.reaction
-		urgent=true
-	elif g.curtain>0:label="TOR ÖFFNET"
-	elif g.armed:
-		label="SCHIESSEN" if g.loaded else "NACHLADEN"
-		key=1 if g.loaded else 2
-		if g.pump>0:
-			label="LÄDT …"
-			key=0
-		if g.boss_fade>0 and g.loaded:
-			label="ER WECHSELT DIE SEITE"
-			key=0
-	elif focus==7:
-		label="NOTFACKEL NEHMEN"
-		key=1
-	elif focus==1:
-		label="STROM AN" if g.deck==1 else "KÜHLUNG AN"
-		key=1 if g.deck==1 else 2
-	elif focus==2:
-		label="TOR HOCHZIEHEN"
-		key=2
-	elif focus==3:
-		label="SHOTGUN NEHMEN"
-		key=2
-	elif g.safe and g.deck!=2 and v.length()<3.35:label="AUF DAS ZIEL SCHAUEN"
-	if label!="":
-		var tint:=ORANGE if urgent else (GREEN if g.safe else PAPER)
-		var message:String=label+("    ·    BEIDE "+("LINKS" if key==1 else "RECHTS") if key>0 else "")
-		var width:float=maxf(240.,BOLD.get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,25).x+55)
-		rect(720-width*.5,498,width,47,DARK)
-		txt(720,531,message,25,tint,true,1)
-		if g.panic>0:rect(720-width*.5,545,width*g.panic/g.panic_limit(),5,ORANGE)
-	if g.story_time>0 and g.panic<=0:
-		rect(266,146,908,91,DARK)
-		rect(266,146,3,91,ORANGE)
-		txt(720,178,g.story_title,22,ORANGE,true,1)
-		txt(720,214,g.story_line,17,PAPER,false,1)
-	if g.notice_time>0:txt(720,594,g.notice,23,ORANGE,true,1)
-	var readings:=["","ZWEITER KLICK …","SYNCHRON","ABBRUCH  /  KEINE AKTION","ZU SPÄT","ZIEL VERLOREN"]
-	var status:String=readings[hand]
-	if hand==0 and g.armed:status="%d MS"%g.window_ms()
-	if g.deck==0 and not g._unlocked(1):return
-	if status!="":
-		txt(720+shake.x,670+shake.y,status,22,color,true,1)
+			draw_line(Vector2(720,405)+vec*9,Vector2(720,405)+vec*17,c,1.6,true)
+		for j in 3:rect(677+j*31,57,24,4,ORANGE if j<g.health else DARK)
+		var v:Vector3=g.goal()-g.pos
+		var a:=wrapf(atan2(v.x,-v.z)+g.yaw,-PI,PI)
+		if absf(a)>.82 and g.boss_fade<=0:
+			var p:=Vector2(720+signf(a)*277,405)
+			draw_polyline(PackedVector2Array([p+Vector2(-6,5).rotated(a),p+Vector2(0,-5).rotated(a),p+Vector2(6,5).rotated(a)]),ORANGE,2.,true)
+		if not g.loaded and g.pump<=0:_hand_prompt("Nachladen",2,566)
+		elif g.pump<=0 and g.boss_fade<=0:
+			if g.mode=="local":txt(1394,752,g.local_key(1),18,PAPER,true,2)
+			else:_mouse(Vector2(1377,745),1,PAPER)
+	elif focus in [1,2,3,7]:
+		var nameplate:String={1:"Hauptstrom" if g.deck==1 else "Kühlung",2:"Tor",3:"Shotgun",7:"Notfackel"}[focus]
+		_hand_prompt(nameplate,1 if focus==7 or (focus==1 and g.deck==1) else 2,482)
+	if g.safe or focus>0 or (g.deck>=5 and g.world.kind==g.Trip.YARD):
+		draw_circle(Vector2(720,405),3.8,Color(0,0,0,.68))
+		draw_circle(Vector2(720,405),2.1,PAPER)
+	var state:int=g.pact.state
+	var held:bool=g.holds!=0 and g._unlocked(2)
+	if state==0 and not held:return
+	var conflict:=state==C.Result.CONFLICT
+	var shake:=Vector2(sin(g.t*96)*8,cos(g.t*83)*3) if conflict else Vector2.ZERO
+	var color:Color=GREEN if state==C.Result.MATCH or (state==0 and g.holds==3) else (ORANGE if state>2 else ICE)
 	for i in 2:
-		var center:=Vector2(604+i*232,718)+shake*(1 if i==0 else -1)
+		var center:=Vector2(656+i*128,739)+shake*(1 if i==0 else -1)
 		var vote:int=g.pact.votes[i]
-		var accent:Color=ORANGE if tremor else (GREEN if hand==C.Result.MATCH else (ORANGE if i==0 else ICE))
-		rect(center.x-84,center.y-28,168,56,DARK)
-		rect(center.x-84,center.y+26,168,2,accent if vote!=0 else Color(MUTE,.52))
-		var held:bool=g.holds&(1<<i)!=0 and g._unlocked(2)
-		if vote==3 or (vote==0 and held):
-			txt(center.x-63,center.y+8,"↑" if vote==3 else "↓",28,accent)
-		else:_mouse(center+Vector2(-59,0),vote,accent)
-		txt(center.x-35,center.y-4,"01 KÖRPER" if i==0 else "02 BLICK",14,MUTE)
-		txt(center.x-35,center.y+18,["TIEF" if held else "—","LINKS","RECHTS","SPRUNG"][vote],21,accent if vote or held else PAPER,true)
-	heartbeat(694+shake.x,718+shake.y,52,color if hand else MUTE,12. if hand else 6.)
-	if hand==C.Result.WAITING:
-		rect(520,754,400,4,Color(.05,.08,.08,.72))
-		rect(520,754,400*g.pact.remaining,4,ORANGE)
-	if g.armed:
-		txt(45,751,(g.local_key(1) if g.mode=="local" else "L")+"   SCHUSS",18,PAPER,true)
-		txt(1395,751,"NACHLADEN   "+(g.local_key(2) if g.mode=="local" else "R"),18,PAPER,true,2)
-	if g.threat>.22:heartbeat(666,777,108,Color(ORANGE,g.threat),8+sin(time*12)*5)
+		var accent:Color=color if state>1 else (ORANGE if i==0 else ICE)
+		var low:bool=held and (g.holds&(1<<i))!=0
+		rect(center.x-45,center.y-23,90,46,Color(.006,.014,.017,.74))
+		txt(center.x-33,center.y+6,"P%d"%(i+1),14,accent)
+		if vote==3 or (vote==0 and low):
+			txt(center.x+11,center.y+8,"↑" if vote==3 else "↓",24,accent,false,1)
+		else:_mouse(center+Vector2(12,0),vote,accent)
+	if state==C.Result.WAITING:
+		rect(611,767,218,2,DARK)
+		rect(611,767,218*g.pact.remaining,2,ICE)
+	if state>2:txt(720+shake.x,748+shake.y,"×",31,ORANGE,true,1)
+	else:heartbeat(706,739,28,color,7.)
+
+func _hand_prompt(message:String,hand:int,y:int):
+	if g.mode=="local":
+		_prompt(g.local_key(hand)+"   "+message,y)
+		return
+	var w:float=BOLD.get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x+70.
+	rect(720.-w*.5,y-30,w,47,Color(.008,.015,.021,.78))
+	_mouse(Vector2(744.-w*.5,y-7),hand,ICE)
+	txt(770.-w*.5,y,message,22,PAPER,true)
+
+func _prompt(message:String,y:int):
+	var w:float=BOLD.get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x+38.
+	rect(720.-w*.5,y-25,w,37,Color(.008,.015,.021,.73))
+	txt(720,y,message,22,PAPER,true,1)
 
 func _mouse(p:Vector2,vote:int,accent:Color):
 	var style:=StyleBoxFlat.new()

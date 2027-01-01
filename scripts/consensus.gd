@@ -1,7 +1,7 @@
 extends RefCounted
 
-# Time is measured on the host. A vote locks the hand and the target until
-# the other player responds. Repeated clicks cannot extend the window.
+# The host locks the first deadline. Pending mouse choices can be corrected
+# until the second vote arrives. A jump is a separate action.
 const WINDOW_MS := 1100
 const RESULT_MS := 570
 const NONE := 0
@@ -44,7 +44,11 @@ func press(player: int, hand: int, focus: int, now: int, window: int = WINDOW_MS
 		interval = maxi(1,window)
 		deadline = now + interval
 		remaining = 1.0
-	elif votes[player] == NONE:
+	elif votes[player] != NONE:
+		if votes[player] in [LEFT,RIGHT] and hand in [LEFT,RIGHT] and votes[player]!=hand:
+			votes[player] = hand
+			target = focus
+	else:
 		votes[player] = hand
 		deadline = now + RESULT_MS
 		remaining = 0

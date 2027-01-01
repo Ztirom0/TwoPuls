@@ -80,14 +80,26 @@ func make(world,cam:Camera3D):
 	face.material_override=flesh
 	head.add_child(face)
 	part(head,"dark",Vector3(0,.085,-.067),Vector3(.272,.265,.189))
-	part(head,"dark",Vector3(0,-.114,.118),Vector3(.106,.154,.064))
+	var throat:=StandardMaterial3D.new()
+	throat.albedo_color=Color("050203")
+	throat.roughness=1.
+	throat.metallic_specular=0.
+	w.paint["throat"]=throat
+	part(head,"throat",Vector3(0,-.114,.115),Vector3(.113,.156,.036))
 	jaw=w.group(head,Vector3(0,-.09,.049))
 	part(jaw,"skin",Vector3(0,-.117,.009),Vector3(.142,.075,.149))
-	part(jaw,"dark",Vector3(0,-.063,.052),Vector3(.106,.142,.085))
-	for j in 9:
-		var x:float=(j-4)*.0104
-		part(head,"dim",Vector3(x,-.061,.144-absf(x)*.22),Vector3(.009,.027+j%3*.009,.012))
-		part(jaw,"skin",Vector3(x,-.076,.084-absf(x)*.15),Vector3(.009,.042+j%4*.007,.013))
+	part(jaw,"throat",Vector3(0,-.059,.039),Vector3(.103,.133,.046))
+	# Crooked, uneven teeth in a horseshoe; roots recede into the cheek.
+	for j in 13:
+		var x:float=(j-6)*.0081
+		var deep:=x*x*10.6
+		var fang:=.022 if j in [1,10] else .0
+		var length:=.023+fmod(j*.013,.019)+fang
+		part(head,"skin",Vector3(x,-.042-length*.46,.146-deep),Vector3(.0078,length,.011),Vector3(.04,x*4.,x*3.1+.08*sin(j*9.)))
+		part(jaw,"skin",Vector3(x,-.086,.096-deep),Vector3(.0076,.029+j%4*.006+fang*.75,.009),Vector3(-.2,0,x*2.8))
+	for s in [-1,1]:
+		bone(head,"skin",Vector3(s*.056,-.045,.108),Vector3(s*.051,-.163,.095),.005)
+		bone(head,"skin",Vector3(s*.058,-.064,.101),Vector3(s*.052,-.15,.117),.003)
 	for s in [-1,1]:
 		part(head,"dark",Vector3(s*.058,.038,.113),Vector3(.086,.042,.03),Vector3(0,0,s*.15))
 		part(head,"eye",Vector3(s*.058,.037,.13),Vector3(.011,.012,.008))
@@ -129,6 +141,8 @@ func pose(t:float,dt:float,pos:Vector3,target:Vector3,pace:float,frozen:bool,dec
 	spine.position.y=1.03+.032*absf(stride)+.013*sin(t*4.)
 	head.rotation=Vector3(-.17+.12*sin(t*2.7),.12*sin(t*1.72)+.34*jolt,.17*sin(t*2.)+.51*jolt+.19)
 	jaw.rotation.x=.14+absf(sin(t*4.))*.16+kill*.23
+	head.rotation.z+=kill*.18*sin(t*16.)
+	head.rotation.y*=1.-.77*kill
 	for i in 2:
 		var signum:float=-1 if i==0 else 1
 		var step:float=signum*stride*amount

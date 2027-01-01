@@ -1,4 +1,4 @@
-extends "res://scripts/station.gd"
+extends "res://scripts/district.gd"
 
 const Trip=preload("res://scripts/itinerary.gd")
 const WATER=preload("res://assets/current.gdshader")
@@ -63,7 +63,7 @@ func _ready():
 	root=Transform3D.IDENTITY
 
 func _geometry():
-	if second:env.fog_light_color=env.fog_light_color.lerp(Color("6a2330"),.39)
+	_palette()
 	for i in range(-1,ceili(length_m/6.)+1):
 		var d:=float(i)*6.+3.
 		var a:=trail(d-3.)
@@ -77,29 +77,26 @@ func _geometry():
 			for u in 6:
 				box(Vector3(0,-.18 if kind==Trip.BOAT else .66,u-2.5),Vector3(24,.07,1.008),"water")
 			box(Vector3(0,-3.18,0),Vector3(24,.29,6.01),"floor")
-		elif kind!=Trip.BRIDGE:
+		elif kind!=Trip.BRIDGE and deck!=18:
 			box(Vector3(0,-.113,0),Vector3(24,.224,6.01),"floor")
 		else:
 			box(Vector3(0,-13.,0),Vector3(28,.82,6.01),"rubber")
-		if kind!=Trip.YARD:box(Vector3(0,8.35,0),Vector3(26,.68,6.01),"wall")
+		if deck in [5,6,7,8,9,14]:box(Vector3(0,10.8 if deck==5 else 8.35,0),Vector3(26,.68,6.01),"wall")
 		root=Transform3D(Basis(Vector3.UP,rot),center)
 		var basis:=root.basis
-		if kind==Trip.TRAIN:
-			for side in [-.83,.83]:
-				box(Vector3(side,.15,0),Vector3(.145,.19,dist+.22),"steel")
-			for j in 6:box(Vector3(0,.026,(j-2.5)*dist/6.),Vector3(2.6,.144,.28),"rust")
+		if _special(i,dist):continue
 		if kind!=Trip.YARD:
 			box(Vector3(0,7.36,0),Vector3(wide*2.,.57,.48),"steel")
 		if i%2==0:
-			var hot:=i%6==0 or (kind==Trip.TRAIN and not second) or (second and i%8==4)
+			var hot:=i%6==0 and deck!=8
 			if kind!=Trip.YARD:
 				pipe(Vector3(0,5.8,0),.128,2.4,"warm" if hot else "cold",1)
 				box(Vector3(0,6.,0),Vector3(2.98,.24,.53),"steel")
 				for x in [-1.,1.]:pipe(Vector3(x,6.62,0),.053,1.28,"rust")
-			if i%4==0 and kind!=Trip.TRAIN:
-				label(Vector3(0,4.36,.15),"%02d   /   %s"%[1+maxi(0,i/4),Trip.title(deck)],.33,SAFE)
-				box(Vector3(0,4.34,0),Vector3(5.73,.71,.22),"rubber")
-				for x in [-2.4,2.4]:pipe(Vector3(x,5.9,0),.04,2.59,"steel")
+			if deck==5 and i%4==0:
+				_truss(6.54,19.)
+				_mist(Vector3(0,-1.,0),16.,5.)
+			if deck==8 and i%4==0:_mist(Vector3(0,.38,0),13.,2.75)
 			var l:=light(Vector3(0,4.82,0),WARM if hot else COLD,5.4,10.8)
 			if i%4==2:flickers.append([l,5.4,d])
 		for side in [-1,1]:
@@ -108,7 +105,7 @@ func _geometry():
 			box(Vector3(0,2.58,2.82),Vector3(.97,12.5,.36),"steel")
 			root=Transform3D(Basis(Vector3.UP,rot-side*PI*.5),center+Vector3.RIGHT*4.44*side)
 			_wing(i,side)
-		if i%7==1 and kind in [Trip.BOAT,Trip.COLD,Trip.TRAIN,Trip.DIVE]:
+		if i%7==1 and kind in [Trip.BOAT,Trip.DIVE]:
 			root=Transform3D(Basis(Vector3.UP,rot),center)
 			for k in 9:
 				var p:float=(k-4)*PI/9
@@ -148,7 +145,14 @@ func _wing(i:int,side:int):
 			pipe(Vector3(0,4.74,0),.136,9.52,"rust")
 			box(Vector3(0,8.,0),Vector3(1.68,.78,.28),"dim")
 			for k in 5:box(Vector3(0,7.65+k*.154,.19),Vector3(1.81,.05,.06),"steel")
-		if i%4==0:_furnace()
+		if (i+side)%3==0:
+			box(Vector3(0,.82,-1.39),Vector3(4.64,.72,1.88),"cobalt")
+			box(Vector3(.31,1.47,-1.47),Vector3(2.48,.76,1.61),"oxide")
+			box(Vector3(.31,1.48,-.64),Vector3(2.19,.49,.09),"rubber")
+			for x in [-1.4,1.45]:
+				pipe(Vector3(x,.52,-.37),.92,.44,"rubber",2)
+				pipe(Vector3(x,.52,-.13),.56,.071,"steel",2)
+			for k in 3:pipe(Vector3(-2.28,.22+k*.34,.02),.81,.32,"rubber")
 	elif kind==Trip.COLD:
 		for x in [-2.,-.75,.75,2.]:
 			pipe(Vector3(x,2.4,-.54),1.07,5.22,"wall")
@@ -261,9 +265,14 @@ func _gate(d:float,what:String,s:int):
 					box(Vector3(x,.38,.39),Vector3(1.09,.092,.057),"warm")
 		"bait","rail","brake","listen","air":
 			var word:String={"bait":"ALTÖL","rail":"WEICHE","brake":"LANGSAM","listen":"RUHE","air":"LUFT"}[what]
+			box(Vector3(0,3.97,-.13),Vector3(6.88,.18,.26),"steel")
+			box(Vector3(0,3.11,-.13),Vector3(6.39,.11,.21),"rust")
 			box(Vector3(0,3.53,0),Vector3(5.1,.94,.18),"rubber")
 			label(Vector3(0,3.53,.14),word,.47,SAFE if what=="air" else WARM)
 			for side in [-1,1]:
+				pipe(Vector3(3.21*side,1.56,-.1),.18,5.08,"steel")
+				box(Vector3(2.84*side,2.77,.018),Vector3(.41,1.54,.22),"rubber")
+				box(Vector3(2.97*side,2.06,-.07),Vector3(.63,.13,.28),"rust")
 				var c:Color=SAFE if (side==s or what=="air") and what!="brake" else WARM
 				pipe(Vector3(2.84*side,2.75,.21),.22,1.37,"safe" if c==SAFE else "warm")
 				light(Vector3(2.75*side,2.56,.68),c,3.2,5.5)

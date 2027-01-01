@@ -8,6 +8,7 @@ var role:=""
 var called:=false
 var peer_finished:=false
 var peer_rowed:=false
+var saw_sprint:=false
 var last_action:=-1.
 
 func _initialize():
@@ -59,10 +60,11 @@ func _process(dt):
 					advance()
 			1:
 				if g.sent_ready:
+					g.sprint_held=true
 					g.movement=Vector2.UP
 					advance()
 			2:
-				if g.pos.z< -1.5 and g.yaw< -.08:
+				if g.pos.z< -g.Forest.START-2. and g.yaw< -.08 and g.stamina<.94:
 					g.movement=Vector2.ZERO
 					g._launch(0,49.)
 					advance()
@@ -96,6 +98,7 @@ func _process(dt):
 					advance()
 			82:
 				if g.sent_ready and tm-at_step>.25 and g.world.speed==0.:
+					click(2)
 					click(1)
 					advance()
 			83:
@@ -109,8 +112,9 @@ func _process(dt):
 			10:
 				if g.pos.z<=-7.:
 					g.movement=Vector2.ZERO
-					click(2)
-					advance()
+					if g.pact.state==1 and g.pact.votes[1]==2:
+						click(2)
+						advance()
 			11:
 				if g.armed and g.health==3 and g.loaded:
 					click(1)
@@ -131,7 +135,8 @@ func _process(dt):
 					g._input(e)
 					advance()
 			1:
-				if g.pact.votes[0]==1 and g.pos.z< -48. and g.difficulty==0 and g.checkpoints: advance()
+				if g.sprinting and g.stamina<.99:saw_sprint=true
+				if saw_sprint and g.pact.votes[0]==1 and g.pos.z< -48. and g.difficulty==0 and g.checkpoints: advance()
 			2:
 				if tm-at_step>.50:
 					click(2)
@@ -157,7 +162,7 @@ func _process(dt):
 			81:
 				if g.screen=="play" and g.holds==0:step=82
 			82:
-				if g.deck==7 and g.difficulty==0 and g.world.speed==0. and g.pact.state==1:
+				if g.deck==7 and g.difficulty==0 and g.world.speed==0. and g.pact.state==1 and g.pact.votes[0]==1:
 					click(1)
 					advance()
 			83:
@@ -165,7 +170,8 @@ func _process(dt):
 					g.net.send(["rowed",g.round_id])
 					step=9
 			9:
-				if g.deck==4 and g.screen=="play" and g._focus()==3 and g.pact.state==1:
+				if g.deck==4 and g.screen=="play" and g._focus()==3 and g.pos.z< -6.94:
+					click(1)
 					click(2)
 					advance()
 			10:

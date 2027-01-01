@@ -9,6 +9,7 @@ var impact:=0.
 var pulse:=0.
 var noise:=0.
 var cue:=0
+var cue_positions:=PackedFloat32Array()
 var platform:=0
 var air_time:=0.
 var lost:=false
@@ -52,6 +53,10 @@ func begin(g,spawn:float):
 	alarm=0.
 	pulse=0.
 	cue=0
+	# Only the host advances the encounter timeline. Replicate each event, not the RNG.
+	cue_positions.clear()
+	for fraction in [.19,.4,.64,.85]:
+		cue_positions.append((fraction+randf_range(-.065,.065))*length_m)
 	last_hand=0
 	choice=0
 	marker=-1
@@ -72,7 +77,7 @@ func begin(g,spawn:float):
 		while platform<platforms.size()-1 and platforms[platform][1]<spawn:platform+=1
 		g.pos.x=platforms[platform][3].position.x
 	if spawn>0.:
-		while cue<4 and [.19,.4,.64,.85][cue]*length_m<spawn:cue+=1
+		while cue<cue_positions.size() and cue_positions[cue]<spawn:cue+=1
 	g.desired_pos=g.pos
 
 func can_jump()->bool:
@@ -166,7 +171,7 @@ func _pass(g,d:float):
 	gate+=1
 
 func _ambience(g,d:float,dt:float):
-	if cue<4 and d>[.19,.4,.64,.85][cue]*length_m:
+	if cue<cue_positions.size() and d>cue_positions[cue]:
 		cue+=1
 		if (deck+cue)%4==0:
 			sky_flash=1.08
@@ -211,12 +216,8 @@ func _ambience(g,d:float,dt:float):
 		g.active=true
 		g.monster=trail(md)
 		g.threat=clampf(1.-g.spacing/17.,0.,1.)
-		if g.spacing<1.3:
-			_hit(g,28)
-			stalk_distance=16.
-			g.monster=trail(d-16.)
-			g.scare=.51
-			g._event(31)
+		if g.spacing<=1.05:
+			g._end("kill")
 		return
 	if pursuit:
 		g.active=true
@@ -257,7 +258,7 @@ func _bridge(g,dir:Vector3,dt:float):
 		elif g.pos.y<=-10.:
 			g._damage(100,true)
 		return
-	var next:Vector3=g.pos+dir*pace*dt
+	var next:Vector3=g.pos+dir*pace*(1.18 if g.sprinting else 1.)*dt
 	next.z=clampf(next.z,-length_m+1.,2.)
 	var travel:float=-next.z
 	var next_id:=platform
@@ -295,7 +296,8 @@ func advance(g,dt:float):
 	var u:float=1.-g.jumps/g.Course.DURATION
 	var air:float=4.*g.Course.HEIGHT*u*(1.-u)
 	var height:float=.67 if g.sliding else 1.57+air
-	var rate:=pace*(.62 if g.sliding else 1.)
+	var rate:=pace*(.62 if g.sliding else (1.29 if g.sprinting else .944))
+	if kind==Trip.BRIDGE:rate=pace*(1.18 if g.sprinting else 1.)
 	if g.stumble>0:rate*=.31
 	if kind==Trip.BRIDGE:
 		move_loads(g.age)
@@ -408,8 +410,6 @@ func overlay(ui,g):
 	var c:Color=ui.ICE
 	var warn:=""
 	var hint:=""
-	if g.active and hunting and g.threat>0.:
-		ui.txt(45,161,"ABSTAND   %02d M"%roundi(g.spacing),17,ui.ORANGE,true)
 	match kind:
 		Trip.BRIDGE:
 			if g.falling:text="STURZ"
@@ -423,7 +423,7 @@ func overlay(ui,g):
 		Trip.BOAT:
 			text="FAHRT   %.1f m/s"%speed
 			value=speed/pace*100.
-			if g.age<9. or speed<.6:hint="PADDEL   /   LINKS UND RECHTS ABWECHSELN"
+			if speed<.6 and g.age>9.:hint="L / R   Paddeln"
 		Trip.STORE:
 			text="LÄRM"
 			value=noise
@@ -432,17 +432,16 @@ func overlay(ui,g):
 			text="BAHN   %d km/h"%roundi(speed*3.6)
 			value=100.*speed/pace
 		Trip.YARD:
-			text="FLASCHE   /   BEREIT"
+			text=""
 	if gate<gates.size() and gates[gate][0]+g.pos.z<pace*3.4:
 		var h:Array=gates[gate]
 		match h[1]:
-			"rail":hint="WEICHE   /   "+["OFFEN","LINKS","RECHTS"][choice]
+			"rail":hint=["","←","→"][choice]
 			"brake":hint="KURVE   /   UNTER 13 km/h"
-			"bait":hint="FASS ANVISIEREN   /   LINKS WERFEN" if choice==0 else ""
-	if text!="":ui.txt(45,123,text,17,c,true)
+			"bait":hint=""
+	if text!="":ui.txt(45,54,text,16,c,true)
 	if value>=0:
-		ui.rect(45,133,173,4,ui.DARK)
-		ui.rect(45,133,1.73*value,4,c)
+		ui.rect(45,64,130,3,ui.DARK)
+		ui.rect(45,64,1.30*value,3,c)
 	if g.story_time<=0 and g.scare<=0 and (hint!="" or warn!=""):
-		ui.rect(470,502,500,40,ui.DARK)
-		ui.txt(720,530,warn if warn!="" else hint,21,ui.ORANGE if warn!="" else ui.PAPER,true,1)
+		ui._prompt(warn if warn!="" else hint,535)

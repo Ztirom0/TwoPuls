@@ -92,9 +92,8 @@ func classic():
 	elif g.armed:
 		g.movement=Vector2.ZERO
 		if g.health>0 and g.recoil<=0 and g.pump<=0:act(1 if g.loaded else 2)
-	elif g.panic>0:act(g.reaction)
 	elif g._focus()==2:act(2)
-	elif not h.is_empty() and h[1]=="jump" and h[0]-d<2.78 and g.jumps<=0:act(3)
+	elif not h.is_empty() and h[1]=="jump" and h[0]-d<2.99 and g.jumps<=0:act(3)
 
 func go():
 	g=load("res://main.tscn").instantiate()
@@ -114,6 +113,7 @@ func go():
 			travel=-g.pos.z
 			last=timer
 		if timer-last>15.:break
+		g.sprint_held=g.deck<4 or (g.deck>=5 and g.world.kind in [g.Trip.YARD,g.Trip.COLD])
 		if g.deck>=5:expedition()
 		else:classic()
 		g._simulate(1./60.)

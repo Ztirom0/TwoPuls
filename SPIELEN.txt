@@ -1,5 +1,5 @@
 DOPPELPULS   /   DIE FLUCHT
-Ein Horrorspiel für zwei Personen • Windows 64 Bit • Testversion 0.3
+Ein Horrorspiel für zwei Personen • Windows 64 Bit • Testversion 0.4
 
 03:17 Uhr. Der Transporter liegt im Graben. Etwas knackt zwischen den Bäumen.
 Durch den Regen seht ihr die Lichter einer alten Fabrik. Ihr habt einen Körper,
@@ -26,8 +26,14 @@ EIN KÖRPER
 02 BLICK    Der Gast bewegt die Maus und lenkt damit den Blick.
 BEIDE       Jeder klickt mit der eigenen Maus links oder rechts.
 
-Zunächst könnt ihr nur laufen und euch umschauen. Im Wald lernt ihr zwei
-Bewegungen. Der Hinweis erscheint nur beim ersten passenden Hindernis.
+Spieler 1 hält zum Sprinten Strg oder drückt den linken Stick (L3) ein.
+Der blaue Balken unten links zeigt eure Ausdauer an. Bei leerem Balken
+müsst ihr erst wieder zu Atem kommen. Sobald die Ausdauer voll ist,
+verschwindet die Anzeige. Beim Rutschen, im Fahrzeug, unter Wasser oder
+mit gezogener Shotgun könnt ihr nicht sprinten.
+
+Im Wald lernt ihr zwei gemeinsame Bewegungen. Die Hinweise erscheinen
+nur beim ersten passenden Hindernis.
 ESC pausiert für beide. Erneutes ESC setzt fort.
 
 SPRINGEN UND RUTSCHEN
@@ -38,31 +44,35 @@ SPRINGEN UND RUTSCHEN
   die gemeinsame Bewegung. In niedrigen Schächten bleibt ihr dann stehen.
 • Vor einem Luftschacht mittig an die Kante laufen und Shift halten.
   Lauft gemeinsam tief weiter, bis ihr die andere Seite erreicht habt.
-• Ein gemeinsamer Handgriff gilt für dasselbe Ziel. Verschiedene Klicks
-  heben sich auf. Unten seht ihr beide Eingaben. Im Wald und in der
-  Fabrik öffnet ihr das Ausgangstor mit zwei Rechtsklicks.
-• Bei „Abwehren“ müsst ihr schnell dieselbe angezeigte Hand wählen.
-  Manche Schreckmomente passieren ohne Eingabe und verletzen euch nicht.
+
+HÄNDE
+• Klickt beide mit derselben Maustaste am selben Ziel. Die beiden Symbole
+  unten zeigen, wer schon gedrückt hat. Verschiedene Klicks heben sich auf.
+• Solange die Antwort aussteht, könnt ihr eure Wahl ändern. Wer links und
+  dann rechts klickt, hat rechts gewählt. Die Zeit läuft ab dem ersten Klick.
+• Im Wald und in der Fabrik öffnet ihr das Ausgangstor mit zwei Rechtsklicks.
 
 SCHWIERIGKEIT
 Der Host misst den Abstand zwischen den Eingaben in Millisekunden.
-                      Hände      Sprung     Abwehr     Shotgun
-Entspannt             1500       1250       1050        750
-Normal                1100        850        750        480
-Albtraum               700        490        450        300
-Die Schwierigkeit verändert auch die Verfolgung und die Reaktionszeit.
+                      Hände      Sprung     Shotgun
+Entspannt             1500       1250         750
+Normal                1100        850         480
+Albtraum               700        490         300
+Die Schwierigkeit verändert auch das Tempo des Verfolgers.
 Für das Halten von Shift gibt es auf keiner Stufe ein Zeitlimit.
 
 LEBEN
 Ihr teilt euch 100 Lebenspunkte. Kurze Stürze auf Wartungsplattformen
 kosten 27 Punkte. Tiefe Stürze und der direkte Griff des Verfolgers auf
-der Flucht sind tödlich. An den Ausgängen der neuen Strecken bekommt ihr
-bis zu 15 Punkte zurück. Nach einem Neustart habt ihr wieder 100.
+der Flucht sind tödlich. Einmal gepackt, könnt ihr euch nicht losreißen.
+Manche Begegnungen erschrecken euch, kosten aber keine Lebenspunkte.
+An einigen Abschnittsenden bekommt ihr bis zu 15 Punkte zurück. Nach
+einem Neustart habt ihr wieder 100.
 
 ATEMPAUSEN
 Im Presswerk und in der Gießerei bleibt ihr sicher, bis ihr zusammen den
 Hauptschalter oder die Kühlpumpe betätigt. Schaut euch vorher um. Die rote
-Notfackel schützt euch einmal im jeweiligen Abschnitt, wenn ihr sie mitnehmt.
+Notfackel zündet einmal automatisch, kurz bevor euch das Wesen erreicht.
 Im ersten Lüftungsschacht könnt ihr bis zum Absprung verschnaufen.
 Im Werkschutz endet die Ruhe, sobald ihr die Shotgun aufhebt.
 
@@ -94,7 +104,7 @@ zurückkehrt oder das Spiel beendet, endet die Partie.
 
 LOKAL AN EINEM PC
 Wählt Schwierigkeit und Checkpoints vor dem Gerät. Auf dem Controller
-ist A der Sprung und X das Rutschen. Bei Controller plus Maus nutzt die
+ist A der Sprung, X das Rutschen und L3 der Sprint. Bei Controller plus Maus nutzt die
 zweite Person Leertaste und Shift. Bei zwei Tastaturen verwendet jeder
 seine eigene Leertaste und Shift.
 Controller und Maus    Spieler 1 nutzt den linken Stick und LB/RB.
@@ -105,7 +115,7 @@ Zwei Controller        Spieler 1 nutzt den linken Stick von Pad 1.
 Zwei Tastaturen        Zuerst Q an Tastatur 1, dann Q an Tastatur 2 drücken.
                       Spieler 1 nutzt WASD, Spieler 2 Pfeiltasten oder Maus.
                       Q und E bestätigen je Tastatur links und rechts.
-Eine Tastatur          Spieler 1 nutzt WASD, Q/E, Leertaste und Shift.
+Eine Tastatur          Spieler 1 nutzt WASD, Q/E, Leertaste, Shift und Alt zum Sprinten.
                       Spieler 2 nutzt die Maus, Enter und Strg.
 
 HINWEISE
@@ -116,5 +126,5 @@ Spiel ruckelt, unter „Einstellungen“ die Grafik auf „Niedrig“ schalten.
 TECHNIK UND CREDITS
 Godot 4.5.2, GodotSteam 4.24, Steamworks, Barlow Condensed und IBM Plex Mono.
 Die Lizenztexte liegen im Spielordner. Die Kulisse, Figuren und Effekte
-wurden für Doppelpuls gestaltet. Umgebung, Schrei und Atem wurden mit
-Sound generiert. Die übrigen Geräusche wurden prozedural erzeugt.
+wurden für Doppelpuls gestaltet. Die Aufnahmen für Umgebung, Schritte,
+Donner, Schrei und Atem wurden mit Sound erzeugt und für das Spiel bearbeitet.

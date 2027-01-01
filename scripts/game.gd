@@ -10,6 +10,23 @@ const Overlay=preload("res://scripts/hud.gd")
 const Actors=preload("res://scripts/actors.gd")
 const Consensus=preload("res://scripts/consensus.gd")
 const SOUNDS={
+	"thunder":preload("res://assets/foley/thunder.wav"),
+	"loam0":preload("res://assets/foley/loam0.wav"),
+	"loam1":preload("res://assets/foley/loam1.wav"),
+	"loam2":preload("res://assets/foley/loam2.wav"),
+	"loam3":preload("res://assets/foley/loam3.wav"),
+	"grate0":preload("res://assets/foley/grate0.wav"),
+	"grate1":preload("res://assets/foley/grate1.wav"),
+	"grate2":preload("res://assets/foley/grate2.wav"),
+	"grate3":preload("res://assets/foley/grate3.wav"),
+	"floor0":preload("res://assets/foley/floor0.wav"),
+	"floor1":preload("res://assets/foley/floor1.wav"),
+	"floor2":preload("res://assets/foley/floor2.wav"),
+	"floor3":preload("res://assets/foley/floor3.wav"),
+	"hunter0":preload("res://assets/foley/hunter0.wav"),
+	"hunter1":preload("res://assets/foley/hunter1.wav"),
+	"hunter2":preload("res://assets/foley/hunter2.wav"),
+	"hunter3":preload("res://assets/foley/hunter3.wav"),
 	"sight":preload("res://assets/sight.wav"),
 	"rail":preload("res://assets/rail.wav"),
 	"flood":preload("res://assets/flood.wav"),
@@ -18,7 +35,7 @@ const SOUNDS={
 	"tunnel":preload("res://assets/tunnel.wav"),"shriek":preload("res://assets/shriek.wav"),
 	"beat":preload("res://assets/beat.wav"),"click":preload("res://assets/click.wav"),
 	"fault":preload("res://assets/fault.wav"),"blast":preload("res://assets/blast.wav"),
-	"switch":preload("res://assets/switch.wav"),"step":preload("res://assets/step.wav"),
+	"switch":preload("res://assets/switch.wav"),
 	"knock":preload("res://assets/knock.wav")
 }
 var net:=Link.new()
@@ -60,10 +77,12 @@ var desired_monster:=Vector3.ZERO
 var movement:=Vector2.ZERO
 var strider:=0.
 var footstep:=0.
+var last_boot:=-1
+var last_claw:=-1
 var walk_rate:=0.
 var jumps:=0.
 const LEVELS:=["ENTSPANNT","NORMAL","ALBTRAUM"]
-const WINDOWS:=[[1500,1250,1050,750],[1100,850,750,480],[700,490,450,300]]
+const WINDOWS:=[[1500,1250,750],[1100,850,480],[700,490,300]]
 var difficulty:=1
 var holds:=0
 var sliding:=false
@@ -96,9 +115,18 @@ var recoil:=0.
 var pump:=0.
 var weapon:Node3D
 var stun:=0.
-var panic:=0.
-var reaction:=0
-var ambushes:=0
+var stamina:=1.
+var sprint_held:=false
+var sprinting:=false
+var winded:=false
+var recovery:=0.
+var next_sting:=0.
+var start_fade:=0.
+var lightning:=0.
+var chill:=0.
+var later_sound:=0.
+var direction:=1.
+var next_echo:=0.
 var curtain:=0.
 var spacing:=20.
 var threat:=0.
@@ -108,7 +136,6 @@ var kill_time:=0.
 var beat_time:=0.
 var breath_time:=0.
 var story_time:=0.
-var story_title:=""
 var story_line:=""
 var notice_time:=0.
 var notice:=""
@@ -235,12 +262,30 @@ func sound(key:String,db:float=-10.,speed:float=1.,source:Variant=null):
 	p.finished.connect(p.queue_free)
 	p.play()
 
+func _boot(gain:=0.):
+	var surface:="floor"
+	if deck==0:surface="grate" if -pos.z>=-57 and -pos.z<=-45 else "loam"
+	elif deck>=5:
+		if world.kind==Trip.BRIDGE:surface="grate"
+		elif world.kind==Trip.YARD:surface="loam"
+		elif world.kind in [Trip.DIVE,Trip.BOAT,Trip.TRAIN]:return
+	elif deck==2 or ducked or (deck in [1,3] and not safe):surface="grate"
+	last_boot=posmod(last_boot+randi_range(1,3),4)
+	var volume:float=(-16. if surface=="loam" else -13.)+gain+randf_range(-1.6,.6)
+	sound(surface+str(last_boot),volume,randf_range(.91,1.08))
+
+func _claw(source:Vector3,gain:float):
+	last_claw=posmod(last_claw+randi_range(1,3),4)
+	sound("hunter"+str(last_claw),gain,randf_range(.75,1.),source)
+
 func _change(to:String):
 	screen=to
 	net.accepting=to in ["main","join","lobby"]
 	if not automated:
 		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if to in ["play","kill"] else Input.MOUSE_MODE_VISIBLE
 	if to!="play":
+		sprinting=false
+		sprint_held=false
 		holds=0
 		sliding=false
 		movement=Vector2.ZERO
@@ -386,7 +431,8 @@ func _start(index:int,spawn:float):
 	falling=false
 	fall_death=false
 	landing=0.
-	moment=0.
+	# A forest checkpoint lies beyond the bridge. Do not replay all prior sounds.
+	moment=6. if deck==0 and spawn>33. else 0.
 	climb=0.
 	ducked=false
 	eye_height=1.57
@@ -403,8 +449,17 @@ func _start(index:int,spawn:float):
 	recoil=0.
 	pump=0.
 	stun=0.
-	panic=0.
-	ambushes=0
+	stamina=1.
+	sprinting=false
+	sprint_held=false
+	winded=false
+	recovery=0.
+	next_sting=randf_range(60.,76.)+spawn
+	start_fade=2.75 if deck==0 and spawn==0 else .0
+	chill=0.
+	lightning=0.
+	later_sound=0.
+	next_echo=randf_range(8.,13.)
 	curtain=0.
 	spacing=21.
 	threat=0.
@@ -418,15 +473,16 @@ func _start(index:int,spawn:float):
 	seq=0
 	hurdle=[]
 	pos=world.trail(-20. if safe and deck!=4 else spawn)
+	if deck==0 and spawn==0:pos=world.trail(Forest.START)
 	desired_pos=pos
 	monster=world.trail(-pos.z-spacing)
 	desired_monster=monster
-	var intro:String=Course.START_LINES[deck] if deck<5 else Trip.LEGS[deck-5][4]
 	if deck>=5:world.begin(self,spawn)
-	if deck==1 and spawn==0:intro="Der Riegel hält. Sucht den Hauptstrom, bevor ihr weiterlauft."
-	if deck==3 and spawn==0:intro="Hört ihr das Kochen? Startet die Kühlpumpe. Der Werkschutz liegt dahinter."
-	if spawn>0:intro="Ihr seid zurück am Checkpoint."
-	_story("03:17   /   TRANSPORT 02" if deck==0 else level_title(),intro,5.1)
+	story_time=0.
+	if spawn<=0 and deck>=5 and deck<12:
+		var hints:PackedStringArray=["","","L / R   Paddeln","L   Visier wischen","Grünes Licht   ·   Luft","W / S   Fahrt     L / R   Weiche","L   Flasche werfen"]
+		story_line=hints[deck-5]
+		if story_line!="":story_time=4.6
 	_change("play")
 	if deck!=0:sound("switch",-8,.73)
 	else:sound("breath",-13,.87)
@@ -436,11 +492,6 @@ func level_title()->String:
 
 func local_key(hand:int) -> String:
 	return ({"pad":["LB + L","RB + R"],"pads":["LB","RB"],"twins":["Q","E"],"shared":["Q + L","E + R"]}[layout])[hand-1]
-
-func _story(title:String,line:String,duration:=6.):
-	story_title=title
-	story_line=line
-	story_time=duration
 
 func _notice(label:String):
 	notice=label
@@ -559,12 +610,15 @@ func _stick(device:int,x:int,y:int) -> Vector2:
 func _controls(dt:float):
 	if automated: return
 	if mode!="guest":
+		sprint_held=Input.is_key_pressed(KEY_ALT if mode=="local" and layout=="shared" else KEY_CTRL)
 		movement=Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))).limit_length()
 		if mode=="local" and layout in ["pad","pads"]:
 			movement=_stick(pads[0],JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y)
+			sprint_held=Input.is_joy_button_pressed(pads[0],JOY_BUTTON_LEFT_STICK)
 		elif mode=="host" and Input.get_connected_joypads().size()>0:
 			var stick:=_stick(Input.get_connected_joypads()[0],JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y)
 			if stick.length()>.12: movement=stick
+			sprint_held=sprint_held or Input.is_joy_button_pressed(Input.get_connected_joypads()[0],JOY_BUTTON_LEFT_STICK)
 	if mode=="local" and layout=="pads":
 		_look(_stick(pads[1],JOY_AXIS_RIGHT_X,JOY_AXIS_RIGHT_Y)*dt*2.7*preferences[0])
 	elif mode=="local" and layout=="twins":
@@ -576,9 +630,9 @@ func _pause(on:bool):
 		return
 	if mode=="host": net.send(["paused",round_id,int(on)])
 	_change("pause" if on else "play")
-	if not on: _notice("WEITER")
+
 func window_ms(hand:=0)->int:
-	return WINDOWS[difficulty][3 if armed else (2 if panic>0 else (1 if hand==3 else 0))]
+	return WINDOWS[difficulty][2 if armed else (1 if hand==3 else 0)]
 
 func _aim()->Vector3:
 	return Basis.from_euler(Vector3(pitch,yaw,0))*Vector3.FORWARD
@@ -590,7 +644,6 @@ func _looking(point:Vector3,radius:float)->bool:
 func _focus()->int:
 	if armed:return 4
 	if deck>=5:return world.target(self)
-	if panic>0:return 5
 	if safe and deck!=2:
 		if deck in [1,3] and not flare and pos.distance_to(world.targets[1])<3.35 and _looking(world.targets[1],1.08):return 7
 		var obj:=goal()
@@ -622,14 +675,15 @@ func _press(id:int,hand:int):
 	if scare>0 or falling or health<=0:return
 	if hand==3:
 		if deck>=5 and not world.can_jump():return
-		if armed or panic>0 or not _unlocked(1) or jumps>0 or ducked or sliding or climb>0:return
+		if armed or not _unlocked(1) or jumps>0 or ducked or sliding or climb>0:return
 		target=8
 	elif target==0 and deck>=5:return
 	elif target==0 and not _unlocked(2) and pact.state!=Consensus.Result.WAITING:
 		return
 	if mode=="guest":
 		net.send(["press",round_id,hand,yaw,pitch])
-		if pact.state!=Consensus.Result.WAITING:pact.press(1,hand,target,Time.get_ticks_msec(),window_ms(hand))
+		if pact.state!=Consensus.Result.WAITING or pact.votes[1]!=0:
+			pact.press(1,hand,target,Time.get_ticks_msec(),window_ms(hand))
 		sound("click",-16)
 		return
 	var result:=pact.press(id,hand,target,Time.get_ticks_msec(),window_ms(hand))
@@ -680,12 +734,6 @@ func _action(hand:int,target:int):
 				_event(26)
 			else:_event(1)
 		4: _fire(hand)
-		5:
-			if hand==reaction:
-				panic=0.
-				stun=1.65
-				_event(15)
-			else:_event(1)
 		8:_jump()
 
 func _jump():
@@ -730,12 +778,12 @@ func _event(id:int):
 	match id:
 		1: sound("fault",-11.)
 		3,4: actors.reach(id-2)
-		6: sound("step",-12.,1.24)
-		7: sound("step",-9.,.66)
+		6: _boot(-2.)
+		7: _boot(-4.)
 		8:
 			shake=.29
 			sound("switch",-8,.69)
-			_notice("HÄNGEN GEBLIEBEN!")
+
 		9:
 			sound("switch",-12,.71)
 		10:
@@ -743,54 +791,39 @@ func _event(id:int):
 			shake=.57
 			sound("switch",-5,.8)
 			sound("shriek",-10,.76,pos+Vector3.BACK*2.)
-			_notice("ER IST DURCH!   /   LAUFT!")
+			pact.clear()
 		11:
 			sound("switch",-6,.72)
 			shake=.21
 		12:
 			sound("switch",-7,.9)
 			sound("shriek",-7,.77)
-			_story("WERKSCHUTZ   /   %d MS"%window_ms(),"Beide links schießen. Beide rechts laden nach. Drei Treffer!",3.7)
-		13:
-			shake=.43
-			sound("shriek",-7.,1.12)
-		14: sound("switch",-6,1.26)
-		15:
-			sound("blast",-10.,1.18)
-			_notice("ABGEWEHRT")
+
+		14: sound("switch",-8,1.26)
 		16,17,18:
 			sound("blast",-4.,.82)
 			flash_time=.16
 			shake=.29
-			if id==16:_notice("DANEBEN")
-			if id==17:_notice("TREFFER   /   SUCHT IHN!")
-			if id==18:
-				sound("shriek",-7,.62)
-				_notice("ER FÄLLT")
-		19:
-			shake=.19
-			sound("knock",-10,.71)
-			_notice("ZU SPÄT   /   ER HOLT AUF!")
-		20:
-			sound("shriek",-8,.9,pos+Vector3.BACK*4.)
-			_notice("NICHT UMDREHEN!")
-		21: _notice("ERST NACHLADEN")
-		22: _notice("MITTIG AN DEN SCHACHT!")
+			if id==18:sound("shriek",-7,.62)
+		20:sound("sight",-6,.81,pos+Vector3.BACK*4.)
+		21:sound("click",-16,.72)
 		23:
-			_notice("CHECKPOINT ERREICHT")
+			_notice("Checkpoint")
 			sound("click",-10.,.79)
 		26:
 			sound("click",-8)
-			_story("NOTFACKEL   /   EINMALIGER SCHUTZ","Wenn er euch hier einholt, zündet die Fackel und treibt ihn zurück.",5.)
+
 		28:
 			notice_time=0.
 			sound("switch",-12,.72)
-			_story("LÜFTUNG   /   KLAPPE VERRIEGELT","Hier kann er euch nicht erreichen. Unten seid ihr wieder auf euch gestellt.",5.)
+
 		27:
 			flash_time=.31
 			sound("blast",-5)
-			_notice("NOTFACKEL GEZÜNDET")
-		24: sound("step",-9.,.68)
+
+		24:
+			_boot(2.)
+			footstep=strider+2.42
 		25:
 			sound("knock",-7.,.74,monster)
 			shake=.32
@@ -807,19 +840,33 @@ func _event(id:int):
 			shake=.31
 		33:sound("switch",-12,1.12)
 		34:sound("click",-12,.81)
-		35:sound("step",-14.,.61)
+		35:sound("loam2",-22.,.63)
 		36:sound("breath",-16,1.45)
 		37:
 			if deck>=5:world.throw_bottle(self)
-			_notice("ABGELENKT")
+
 		38:sound("fault",-10,.86)
 		39:sound("sight",-6,1.16,pos+Vector3(1.,1.,-3.))
 		40:sound("breath",-11.,1.4)
-		41:_notice("ZURÜCK AUF DEM STEG")
+		41:sound("switch",-14,.91)
 		42:sound("sight",-4.,.96,pos+Vector3(2.,1.,-4.))
 		43:
 			sound("knock",-6.,.46)
 			shake=.2
+		44:
+			direction=-direction
+			_claw(pos+Vector3(3.2*direction,.5,1.7),-6.)
+		45:
+			chill=randf_range(.78,1.48)
+			sound("breath",-12.,.74,pos+Vector3(.32,1.57,.6))
+		46:
+			lightning=.72
+			later_sound=randf_range(.43,1.42)
+		47:sound("breath",-12.,1.1)
+		48:
+			sound("knock",-7.,.68,pos+Vector3.BACK*2.)
+			sound("breath",-12.,.81)
+			lightning=.48
 
 func _end(to:String):
 	if mode=="host":net.send(["end",round_id,["kill","dead","won"].find(to),elapsed,matches,clashes])
@@ -883,7 +930,7 @@ func _packet(p:Array):
 
 func _snapshot(reliable:=false):
 	seq+=1
-	var packet:=["sync",round_id,seq,pos.x,pos.y,pos.z,monster.x,monster.y,monster.z,int(active),stun,steps,threat,elapsed,pact.state,pact.votes[0],pact.votes[1],pact.remaining,strider,walk_rate,age,eye_height,int(safe),powered,panic,reaction,curtain,int(armed),int(loaded),health,recoil,pump,kill_time,spacing,checkpoint_m,climb,int(ducked),int(flare),boss_fade,jumps,holds,int(sliding),lessons,tutorial,vitality,hurt,scare,int(falling),int(fall_death),moment,landing]
+	var packet:=["sync",round_id,seq,pos.x,pos.y,pos.z,monster.x,monster.y,monster.z,int(active),stun,steps,threat,elapsed,pact.state,pact.votes[0],pact.votes[1],pact.remaining,strider,walk_rate,age,eye_height,int(safe),powered,stamina,int(sprinting),curtain,int(armed),int(loaded),health,recoil,pump,kill_time,spacing,checkpoint_m,climb,int(ducked),int(flare),boss_fade,jumps,holds,int(sliding),lessons,tutorial,vitality,hurt,scare,int(falling),int(fall_death),moment,landing]
 	if deck>=5:packet.append_array(world.state())
 	net.send(packet,reliable)
 
@@ -907,8 +954,8 @@ func _read_state(p:Array):
 	eye_height=p[21]
 	safe=bool(p[22])
 	powered=p[23]
-	panic=p[24]
-	reaction=int(p[25])
+	stamina=p[24]
+	sprinting=bool(p[25])
 	curtain=p[26]
 	armed=bool(p[27])
 	loaded=bool(p[28])
@@ -966,7 +1013,12 @@ func _move(dt:float):
 			_event(9)
 	var old:=pos
 	var dir:=Basis(Vector3.UP,yaw)*Vector3(movement.x,0,movement.y)
-	var rate:=(3.4 if sliding else 0.) if ducked else (4.1 if safe or armed else 5.85)
+	var rate:=4.65 if deck==0 else 5.1
+	if safe or armed:rate=3.68
+	if deck==0 and not active:rate=2.94
+	if sprinting:rate*=1.43
+	if sliding:rate=3.62
+	if ducked:rate=3.4 if sliding else 0.
 	var next:Vector3=pos+dir*rate*dt*(.16 if stumble>0 else 1.)
 	var d:float=-next.z
 	var prev:float=-pos.z
@@ -991,7 +1043,7 @@ func _move(dt:float):
 			ducked=true
 			eye_height=1.68
 	else:
-		var min_d:float=-22. if deck in [1,3] else -5.
+		var min_d:float=Forest.START-1. if deck==0 else (-22. if deck in [1,3] else -5.)
 		d=clampf(d,min_d,Course.LENGTH[deck]-1.77)
 		if deck in [1,3] and (safe or powered<1.16):d=minf(d,-1.23)
 		if deck==2 and safe:d=maxf(d,Course.HAZARDS[2][0][0]+.59)
@@ -1081,7 +1133,7 @@ func _chase(dt:float):
 			_event(20)
 	if safe:return
 	if not active:
-		if d<4. and age<11.:return
+		if d<4. and (deck==0 or age<11.):return
 		active=true
 		monster=world.trail(d-19.)
 		_event(20)
@@ -1094,6 +1146,7 @@ func _chase(dt:float):
 		monster+=(forward+zig)*steps*dt
 		monster.x=clampf(monster.x,-6.7,6.7)
 		monster.z=clampf(monster.z,-36.,6.5)
+		spacing=monster.distance_to(pos)
 	else:
 		var md:float=-monster.z
 		spacing=d-md
@@ -1110,36 +1163,78 @@ func _chase(dt:float):
 		if checkpoints and d>76. and checkpoint_m<1:
 			checkpoint_m=[68.,66.,71.,65.][deck]
 			_event(23)
-		var cues:Array=[[71.,125.],[53.,126.],[48.,114.],[40.,126.]][deck]
-		for i in cues.size():
-			if d>cues[i] and not (ambushes&(1<<i)):
-				ambushes|=1<<i
-				if checkpoint_m>0 and cues[i]<checkpoint_m:continue
-				pact.clear()
-				panic=panic_limit()
-				reaction=randi_range(1,2)
-				stun=.9
-				_event(13)
-		if panic>0:
-			panic=maxf(0.,panic-dt)
-			if panic<=0:
-				stumble=.91
-				monster=world.trail(md+minf(4.,maxf(0.,spacing-1.42)))
-				pact.clear()
-				_event(19)
-				_damage(15)
-				if vitality<=0:return
-	threat=clampf(1.-spacing/21.,0.,1.)
-	if spacing<=1.05 and stun<=0:
-		if flare:
+		if d>next_sting and d<Course.LENGTH[deck]-12.:
+			next_sting=d+randf_range(36.,69.)
+			if not ducked and climb<=0:
+				if randf()<.47 and jumps<=0 and pact.state!=Consensus.Result.WAITING and tutorial==0:
+					_scare(.47)
+				else:_event(45)
+		if flare and spacing>1.05 and spacing<4.2 and stun<=0:
 			flare=false
 			monster=world.trail(d-14.)
 			stun=1.62
 			_event(27)
-		else:_end("kill")
+	threat=clampf(1.-spacing/21.,0.,1.)
+	if spacing<=1.05 and stun<=0:_end("kill")
 
-func panic_limit()->float:
-	return [2.85,2.22,1.56][difficulty]
+func _scare(seconds:float):
+	scare=seconds
+	pact.clear()
+	_event(31)
+
+func _effort(dt:float):
+	var free:=not ducked and not sliding and climb<=0 and not falling and not armed
+	if deck>=5 and not world.can_jump():free=false
+	if stamina>=.31:winded=false
+	sprinting=free and sprint_held and not winded and movement.length()>.18 and stumble<=0
+	if sprinting:
+		stamina=maxf(0.,stamina-dt/5.4)
+		recovery=1.18
+		if stamina<=0:
+			winded=true
+			sprinting=false
+			_event(47)
+	else:
+		recovery=maxf(0.,recovery-dt)
+		if recovery<=0:stamina=minf(1.,stamina+dt/8.2)
+
+func _dread(dt:float):
+	next_echo-=dt
+	if next_echo<=0:
+		next_echo=randf_range(14.,33.)
+		if not safe and not armed and not falling and not (deck==0 and not active):
+			_event(44 if randf()<.47 else 45)
+	if deck!=0:return
+	var d:float=-pos.z
+	if d>-72. and moment==0:
+		moment=1.
+		_event(46)
+	if d>-52. and moment==1:
+		moment=2.
+		_event(44)
+	# At the footbridge the sound comes first. The sighting needs the lookout
+	# to actually turn around. The host synchronizes its origin and lifetime.
+	if moment==2. and d< -34. and _aim().z>.81:
+		moment=2.5
+		monster=world.trail(d-5.8)
+		landing=.86
+		_event(48)
+	if d>-33. and moment>=2. and moment<3.:
+		moment=3.
+		_event(43)
+		landing=2.3
+	if d>-13. and moment==3:
+		moment=4.
+		_event(45)
+	if d>5. and moment==4:
+		moment=5.
+		_event(42)
+	if d>33. and moment==5:
+		moment=6.
+		_event(46)
+		landing=1.35
+	landing=maxf(0.,landing-dt)
+
 
 func _simulate(dt:float):
 	age+=dt
@@ -1163,22 +1258,13 @@ func _simulate(dt:float):
 	if powered>0:powered+=dt
 	feedback_cd=maxf(0.,feedback_cd-dt)
 	stumble=maxf(0.,stumble-dt)
+	_effort(dt)
+	_dread(dt)
 	if deck>=5:
 		world.advance(self,dt)
 		return
 	_move(dt)
 	_tutorial()
-	if deck==0:
-		if -pos.z>5. and moment==0:
-			moment=1.
-			_event(42)
-		elif -pos.z>33. and moment==1:
-			moment=2.
-			_event(43)
-		landing=maxf(0.,landing-dt)
-		if moment==2. and landing==0.:
-			landing=1.35
-			moment=3.
 	_chase(dt)
 
 func _process(delta:float):
@@ -1206,7 +1292,7 @@ func _process(delta:float):
 		story_time-=dt
 		notice_time-=dt
 		breath_time-=dt
-		if (threat>.44 or walk_rate>5) and breath_time<=0:
+		if (threat>.44 or stamina<.48) and breath_time<=0:
 			breath_time=13.
 			sound("breath",-16.,1.05)
 		beat_time-=dt
@@ -1214,13 +1300,20 @@ func _process(delta:float):
 			sound("beat",-22+threat*18.,.85+threat*.56)
 			beat_time=1.09-.64*threat
 		if strider>footstep:
-			footstep=strider+PI
-			if jumps<=0:sound("step",-14.,randf_range(.85,1.12))
-		if active and steps>0:
+			footstep=strider+maxf(2.42,walk_rate*.59)
+			if jumps<=0 and not falling and scare<=0 and climb<=0:
+				_boot(-8. if sliding else (2.9 if sprinting else 0.))
+		if active and steps>0 and scare<=0:
 			scare_time-=dt
 			if scare_time<=0:
-				scare_time=1.75/steps
-				sound("step",-6,.44,monster+Vector3.UP*.33)
+				scare_time=randf_range(1.76,2.32)/steps
+				_claw(monster+Vector3.UP*.33,-6.+threat*3.)
+		lightning=maxf(0.,lightning-dt)
+		chill=maxf(0.,chill-dt)
+		start_fade=maxf(0.,start_fade-dt)
+		if later_sound>0:
+			later_sound-=dt
+			if later_sound<=0:sound("thunder",-9.5,.87)
 	if screen=="kill":
 		kill_time+=dt
 		if kill_time>1.47 and mode!="guest": _end("dead")
@@ -1240,30 +1333,33 @@ func _render(dt:float):
 		actors.stalker.visible=true
 		actors.pose(t,dt,Vector3(.73,0,-6.47),cam.position,0,false,0,0.)
 	elif killed:
-		var k:=clampf(kill_time*3,0.,1.)
+		var k:=smoothstep(.055,.245,kill_time)
+		var recoil_back:=smoothstep(.27,.53,kill_time)-smoothstep(.67,.815,kill_time)
 		var where:=monster
-		var diff:=monster.direction_to(pos)
-		if diff.length()<.1: diff=Vector3.BACK
-		var eyes:=where+diff*(.98-.42*k)+Vector3.UP*(1.71+.035*sin(t*16.))
-		cam.position=eyes
-		cam.look_at(where+Vector3.UP*1.78)
-		cam.rotation.z=.048*sin(t*39.)
-		cam.fov=77
+		var diff:=Vector3(pos.x-where.x,0.,pos.z-where.z).normalized()
+		if diff.length()<.1:diff=Vector3.BACK
+		var shake_scale:float=preferences[4] if screen!="dead" else 0.
+		var dist:=1.12-.524*k+.17*recoil_back
+		cam.position=where+diff*dist+Vector3.UP*(1.75+.024*sin(t*16.)*shake_scale)
+		cam.look_at(where+Vector3.UP*1.818)
+		cam.rotation.z=(.038*sin(t*39.)-.098*k+.17*recoil_back)*shake_scale
+		cam.fov=78.-6.*k
 		lamp.visible=false
 		actors.stalker.visible=true
-		actors.pose(t,dt,where,pos,.0,false,deck,k)
+		actors.stalker.basis=Basis.IDENTITY
+		actors.pose(t,dt,where,where+diff,.0,false,deck,k)
 	else:
 		bob=(minf(1,walk_rate*.25)*sin(strider)*.029+sin(t*2.3)*.008)*preferences[4]
 		cam.position=pos+Vector3.UP*(eye_height+bob)
 		var kick:=recoil/.33
 		var jitter:float=shake*preferences[4]
 		cam.rotation=Vector3(pitch+sin(t*66)*jitter*.042+kick*.063,yaw,bob*.15+cos(t*58.)*jitter*.042)
-		cam.fov=lerpf(cam.fov,69. if armed else (80. if walk_rate>4.5 else 75.),minf(1.,dt*7))
+		cam.fov=lerpf(cam.fov,69. if armed else (83. if sprinting else 75.),minf(1.,dt*7))
 		lamp.visible=true
 		lamp.spot_range=23 if deck==0 else 17
 		lamp.light_energy=(4.4+sin(t*12.5)*.11)*(1.-urgency*.33)
-		actors.stalker.visible=(active or scare>0) and boss_fade<=0
-		if active or scare>0:
+		actors.stalker.visible=(active or scare>0 or (deck==0 and landing>0)) and boss_fade<=0
+		if actors.stalker.visible:
 			actors.stalker.basis=Basis.IDENTITY
 			actors.pose(t,dt,monster,pos,steps,stun>0,deck,0.)
 			if health<=0:
@@ -1271,12 +1367,16 @@ func _render(dt:float):
 				actors.stalker.position.y+=.16*fall
 				actors.stalker.rotate_object_local(Vector3.RIGHT,fall*PI*.49)
 				actors.aura.light_energy*=1.-fall
-			elif panic>panic_limit()-.4 or scare>0:
-				var p:float=scare if scare>0 else panic-panic_limit()+.4
+			elif scare>0:
+				var p:float=scare
 				var face:=cam.position+_aim()*(.64+p*1.23)-Vector3.UP*1.76
 				actors.pose(t,0.,face,pos,2.,false,deck,.83)
+			elif deck==0 and landing>0 and moment==2.5:
+				var rush:=smoothstep(.17,.8,.86-landing)
+				var behind:=monster.lerp(pos,.83*rush)
+				actors.pose(t,dt,behind,pos,5.6,false,deck,.52*rush)
 			elif deck==0 and landing>0:
-				var apparition:Vector3=world.trail(43.,lerpf(-3.78,4.4,landing/1.35))
+				var apparition:Vector3=world.trail(-19.,lerpf(5.1,-4.9,landing/2.3)) if moment==3 else world.trail(43.,lerpf(-3.78,4.4,landing/1.35))
 				actors.pose(t,dt,apparition,pos,4.2,false,deck,.24)
 			elif deck<4 and not Course.duct_at(deck,-monster.z).is_empty():
 				actors.stalker.position.y=1.05
@@ -1284,7 +1384,7 @@ func _render(dt:float):
 			else:actors.stalker.scale=Vector3.ONE
 		if pact.state==Consensus.Result.WAITING:pending=maxi(pact.votes[0],pact.votes[1])
 	var flash:=clampf(flash_time/.16,0.,1.)
-	flashlamp.light_energy=flash*17.+(.095 if killed else (.104 if ingame else 0.))
+	flashlamp.light_energy=flash*17.+(.072 if killed else (.104 if ingame else 0.))
 	var playing:=screen=="play"
 	actors.show_hands(playing,t,dt,bob,sin(strider*.5)*walk_rate*.165,pending)
 	weapon.visible=playing and armed
@@ -1304,14 +1404,23 @@ func _render(dt:float):
 		world.flare_box.visible=not flare and powered==0.
 	world.blackout=.92 if killed or boss_fade>.1 or (powered>.01 and powered<.6) else 0.
 	if deck>=5 and playing:world.display(self)
+	if chill>0:
+		lamp.light_energy*=.035 if chill>.34 else smoothstep(0.,.34,.34-chill)
+		world.blackout=maxf(world.blackout,.88)
 	if deck==0:
-		world.moon.light_energy=.78+(.9 if landing>.82 else 0.)
+		var bolt:=smoothstep(.0,.68,lightning)
+		world.moon.light_energy=.59+bolt*5.8+(.48 if landing>.82 else 0.)
+		world.env.fog_light_energy=.325+.67*bolt
+		if start_fade>0:lamp.light_energy*=1.-smoothstep(.0,1.27,start_fade)
 	world.animate(t,cam.position,urgency)
 	film.set_shader_parameter("frost",world.resource*.01 if deck>=5 and world.kind==Trip.COLD and ingame else 0.)
 	film.set_shader_parameter("submerge",1. if deck>=5 and world.kind==Trip.DIVE and eye_height<.71 and ingame else 0.)
 	film.set_shader_parameter("danger",urgency*.6+hurt+(.39 if killed else 0.))
 	film.set_shader_parameter("flash",flash*.55)
-	film.set_shader_parameter("darken",.28 if screen=="dead" else smoothstep(.44,1.,curtain))
+	var darkness:=maxf(smoothstep(.6,2.6,start_fade),smoothstep(.44,1.,curtain)) if ingame else .0
+	if screen=="kill":darkness=smoothstep(.89,1.08,kill_time)
+	elif screen=="dead":darkness=.83
+	film.set_shader_parameter("darken",darkness)
 
 func _notification(what):
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready():
