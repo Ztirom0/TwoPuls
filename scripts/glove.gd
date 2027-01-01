@@ -343,3 +343,17 @@ func pose(t:float,dt:float,bob:float,run:float,reach:float,primed:bool):
 	thumb_root.rotation=Vector3(-.21-.235*tuck,.72-.02*tuck+.12*stretch,-.43+.18*tuck)
 	thumb.rotation=Vector3(-.29-.037*lift+.14*stretch+.12*tuck,-.73+.33*stretch+.075*tuck,.12)
 	thumb_tip.rotation=Vector3(-.38+.23*stretch-.17*_grip+.10*tuck,-.11-.74*tuck,.0)
+
+# Keep both wrists on their handles even when the lookout turns around.
+func grip_oar(shaft:Transform3D,elbow:Vector3):
+	global_transform=shaft.translated_local(Vector3(0,.043,.103))
+	var target:Vector3=_sleeve_joint.get_parent().to_local(elbow)
+	_sleeve_joint.quaternion=Quaternion(Vector3(.22,-.43,1.).normalized(),target.normalized())
+	_sleeve_joint.scale.z=clampf(target.length()/.51,.82,1.58)
+	for i in 4:
+		digits[i][0].rotation=Vector3(-.84-i*.027,.033*(1.5-i),0)
+		digits[i][1].rotation=Vector3(-1.28,0,0)
+		digits[i][2].rotation=Vector3(-.91,0,0)
+	thumb_root.rotation=Vector3(-.32,.68,-.63)
+	thumb.rotation=Vector3(-.26,-.97,.28)
+	thumb_tip.rotation=Vector3(-.41,-.88,0)

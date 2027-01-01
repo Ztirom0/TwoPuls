@@ -363,6 +363,74 @@ func run():
 			check(c.press(1,3,8,50+delay,g.window_ms(3))==(3 if delay<=g.window_ms(3) else 0),"jump boundary %d"%delay)
 		check(g.window_ms(1)==[1500,1100,700][level],"action timing")
 	g.difficulty=1
+	g._launch(7)
+	var boat=g.world
+	g.sprint_held=true
+	g.movement=Vector2.UP
+	for i in 45:g._simulate(.02)
+	check(not g.sprinting and g.stamina==1. and g.pos.z>.4,"movement alone cannot propel the boat")
+	g._press(0,1)
+	g._press(1,2)
+	check(boat.speed==0. and boat.last_hand==0,"split paddle strokes cancel")
+	g._press(0,1)
+	g._press(1,1)
+	check(boat.speed>1.5 and boat.last_hand==1,"first shared stroke")
+	g.yaw=1.2
+	g.movement=Vector2.RIGHT
+	for i in 32:g._simulate(.02)
+	check(boat.heading< -.54 and g.yaw==1.2,"rudder and lookout can turn opposite ways")
+	var speed:float=boat.speed
+	g._press(0,1)
+	g._press(1,1)
+	check(boat.speed<speed,"repeating a stroke slows the hull")
+	g._launch(7)
+	g.pos=Vector3(-16.,0.,-42.)
+	boat.speed=3.9
+	g._hold(0,true)
+	for i in 44:g._simulate(.02)
+	check(g.pos.z> -43.17,"one player cannot clear the overhead pipe")
+	g._hold(1,true)
+	boat.speed=3.9
+	for i in 51:g._simulate(.02)
+	check(g.pos.z< -45.,"low passage clears with both players")
+	check(g.eye_height>.86 and g.eye_height+boat.keel<1.04,"seated camera stays beneath the pipe")
+	g._launch(7)
+	g.pos=Vector3(14.5,0.,-98.2)
+	for frame in 110:g._simulate(.02)
+	check(boat.phase==boat.Phase.MOOR and g._focus()==0,"lookout must find the pull ring")
+	g.yaw=-.839
+	g.pitch=-.119
+	check(g._focus()==130,"ring within reach")
+	g._press(0,2)
+	g._press(1,1)
+	check(boat.phase==boat.Phase.MOOR,"conflicting votes cannot open the lock")
+	g._press(0,2)
+	g._press(1,2)
+	for frame in 210:g._simulate(.02)
+	check(g.pos.y>.9 and g.pos.y<2.1 and boat.phase==boat.Phase.FLOOD,"lock rises in sync with the skiff")
+	var hp_before:int=g.vitality
+	for run in 4:
+		g._launch(7,1. if run==2 else 0.)
+		g.vitality=100
+		g.difficulty=2 if run==2 else 1
+		var pilot:=preload("res://tests/pump_driver.gd").new()
+		pilot.east=run==1
+		pilot.reckless=run==3
+		var dt:float=1./[30,60,120,60][run]
+		for i in int(135./dt):
+			pilot.tick(g,dt)
+			g._simulate(dt)
+			if g.curtain>0 or g.screen!="play":break
+		check(g.curtain>0 and g.checkpoint_m==1. and g.screen=="play" and is_equal_approx(g.pos.y,boat.LIFT),"sluice route %d"%run)
+		check(g.vitality<80 if pilot.reckless else g.vitality==100,"sound detection %d"%run)
+	g._launch(7,1.)
+	g.pos=Vector3(-16.,boat.LIFT,-147.1)
+	for i in 510:
+		if g.screen!="play":break
+		g._simulate(1./60.)
+	check(g.screen=="kill","the wake catches a stationary skiff")
+	g.vitality=hp_before
+	g.difficulty=1
 	g._launch(12)
 	var w=g.world
 	g.pos=Vector3(w.platforms[0][3].position.x,0,-w.platforms[0][1]+.3)

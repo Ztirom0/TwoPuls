@@ -11,7 +11,8 @@ var votes:=0
 var drivers:={
 	1:preload("res://tests/intake_driver.gd").new(),
 	5:preload("res://tests/manhunt_driver.gd").new(),
-	6:preload("res://tests/darkroom_driver.gd").new()
+	6:preload("res://tests/darkroom_driver.gd").new(),
+	7:preload("res://tests/pump_driver.gd").new()
 }
 
 func _initialize():call_deferred("go")
@@ -143,6 +144,6 @@ func go():
 			else:classic()
 		g._simulate(1./60.)
 		timer+=1./60.
-	print("Result ",g.screen," ",roundi(timer),"s, votes ",votes," position ",g.pos," jumps ",g.jumps," hp ",g.vitality," hold ",g.holds," climb ",g.climb," next ",g.hurdle)
+	print("Result ",g.screen," ",roundi(timer),"s, matches ",g.matches," position ",g.pos," jumps ",g.jumps," hp ",g.vitality," hold ",g.holds," climb ",g.climb," next ",g.hurdle)
 	if g.expedition:print("platform ",g.world.platform,"  gate ",g.world.gate," resource ",g.world.resource)
 	quit(0 if g.screen=="won" and g.health==0 and timer>=1800 else 1)

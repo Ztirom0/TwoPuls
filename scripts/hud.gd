@@ -253,7 +253,7 @@ func _menu():
 	line(x,737,637,737,Color(.7,.82,.83,.21))
 	draw_circle(Vector2(x+5,766),4,GREEN if g.net.available else ORANGE)
 	txt(x+21,772,"STEAM VERBUNDEN" if g.net.available else "STEAM OFFLINE",14,MUTE)
-	txt(637,772,"BUILD  0.6    /    WINDOWS",14,MUTE,false,2)
+	txt(637,772,"BUILD  0.7    /    WINDOWS",14,MUTE,false,2)
 
 func _timing(x:int,y:int):
 	txt(x,y,g.LEVELS[g.difficulty],32,ORANGE,true)

@@ -1,4 +1,4 @@
-# Doppelpuls 0.6
+# Doppelpuls 0.7
 
 Kooperatives Horrorspiel für zwei Personen unter Windows x64. Der Host steuert mit WASD und sprintet mit Strg oder L3. Der Gast schaut mit der Maus. Beide drücken die Leertaste für einen Sprung, halten Shift zum Rutschen und bestätigen Handaktionen mit derselben Maustaste. Bis die zweite Person antwortet, zählt der letzte eigene Klick. Das Zeitfenster läuft ab der ersten Eingabe.
 
@@ -7,6 +7,12 @@ Die Flucht beginnt beim Transporter im Wald und führt durch das Werk 07 bis zum
 ## Werk 07
 
 An der Werkspforte könnt ihr euch in Ruhe umsehen. Das Wachbuch liegt am Empfang. Geht den Spuren der Nachtschicht nach, um euch Zugang zur Kranhalle zu verschaffen. Dort folgt euch das Wesen um die Ecken. Sprecht euch an den Abzweigungen ab. Im Negativlager müsst ihr den Rückweg durch die Regale finden, während einer von euch den Verfolger im Licht hält.
+
+### Pumpwerk
+
+Am Bootssteg teilt sich die Fahrt. Spieler 1 steuert mit A und D oder dem linken Stick, während Spieler 2 sich frei umschaut. W verstärkt den Vortrieb. S bremst und setzt das Boot zurück. Das Licht auf dem Armaturenbrett zeigt die nächste Ruderseite. Beide klicken auf dieselbe Seite und wechseln nach jedem Schlag. Bei Rot lasst ihr das Boot treiben. Ihr könnt dabei weiter lenken. Unter niedrigen Leitungen müssen sich beide ducken.
+
+Die Schleuse verbindet zwei Becken mit einem Höhenunterschied von 3,60 Metern. Wenn das Boot festliegt, sucht den Zugring. Mit aktivierten Checkpoints könnt ihr oben an der Schleuse wieder einsetzen.
 
 Der Host misst den Abstand zwischen den Eingaben. Die Zeitfenster sind in Millisekunden angegeben.
 
@@ -46,4 +52,4 @@ godot --headless -s tests/network_test.gd -- --test --offline --host
 godot --headless -s tests/network_test.gd -- --test --offline --guest
 ```
 
-Dieser Test nutzt zwei Prozesse und ENet auf 127.0.0.1, Port 29871. Er prüft unter anderem die Rollentrennung, Sprint und Ausdauer, Klickkorrekturen beider Rollen, Klickkonflikte, Sprünge, zeitversetztes Halten und Loslassen von Shift, Pausen, Checkpoints, Schwierigkeit, den Frontalangriff an der Weggabelung, das gemeinsame Lesen des Wachbuchs, Zustandswechsel in der Kranhalle und im Negativlager sowie das Shotgun-Finale. Für eine Prüfung des Steam-Transports sind zwei Steam-Konten erforderlich.
+Dieser Test nutzt zwei Prozesse und ENet auf 127.0.0.1, Port 29871. Er prüft unter anderem die Rollentrennung, Sprint und Ausdauer, Klickkorrekturen beider Rollen, Klickkonflikte, Sprünge, zeitversetztes Halten und Loslassen von Shift, Pausen, Checkpoints, Schwierigkeit, den Frontalangriff an der Weggabelung, das gemeinsame Lesen des Wachbuchs, Zustandswechsel in der Kranhalle und im Negativlager, den gemeinsamen Ruderschlag, das Fluten der Schleuse und das Shotgun-Finale. Für eine Prüfung des Steam-Transports sind zwei Steam-Konten erforderlich.

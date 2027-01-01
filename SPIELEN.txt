@@ -1,5 +1,5 @@
 DOPPELPULS   /   DIE FLUCHT
-Ein Horrorspiel für zwei Personen • Windows 64 Bit • Testversion 0.6
+Ein Horrorspiel für zwei Personen • Windows 64 Bit • Testversion 0.7
 
 03:17 Uhr. Der Transporter liegt im Graben. Etwas knackt zwischen den Bäumen.
 Durch den Regen seht ihr die Lichter einer alten Fabrik. Ihr habt einen Körper,
@@ -89,8 +89,14 @@ HINWEISE FÜR SPÄTER
   Gänge. Achtet auf die Schrift an der Wand im Druckraum.
 • Auf der Hängebühne die nächste Last vor dem Sprung ins Visier nehmen.
 • Im Containerhof sind Scherben laut. Bleibt bei Gefahr still und geduckt.
-• Im Pumpwerk gemeinsam links paddeln, dann gemeinsam rechts. Der Körper
-  steuert gegen die Strömung. Der Blick behält die Durchfahrt im Auge.
+• Im Pumpwerk steuert Spieler 1 mit A und D oder dem linken Stick. W gibt
+  zusätzlichen Schub. S bremst und setzt das Boot zurück. Spieler 2 kann
+  frei schauen, auch nach hinten.
+• Schlagt beide mit derselben Maustaste an. Wechselt nach jedem Schlag
+  die Seite. Das Licht am Instrument zeigt an, welche Seite dran ist.
+  Bei Rot die Ruder stillhalten. Unter Rohren müssen sich beide ducken.
+• Wenn das Boot in der Schleuse festliegt, sucht den Zugring. Sind
+  Checkpoints aktiv, könnt ihr im oberen Becken wieder einsteigen.
 • Im Kühlhaus mit links die vereiste Maske abwischen.
 • Im Flutstollen unter Schotten abtauchen. Bei den grünen Leuchten
   auftauchen und den Luftvorrat auffüllen.
@@ -136,5 +142,5 @@ TECHNIK UND CREDITS
 Godot 4.5.2, GodotSteam 4.24, Steamworks, Barlow Condensed und IBM Plex Mono.
 Die Lizenztexte liegen im Spielordner. Die Kulisse, Figuren und Effekte
 wurden für Doppelpuls gestaltet. Die Jagdmusik und Aufnahmen für Umgebung,
-Schritte, Baumsturz, Donner, Telefon, Schreie und Atem wurden mit Sound erzeugt und
-für das Spiel bearbeitet.
+Schritte, Baumsturz, Donner, Telefon, Schreie, Atem, Ruder und die Geräusche
+unter dem Boot wurden mit Sound erzeugt und für das Spiel bearbeitet.

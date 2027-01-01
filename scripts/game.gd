@@ -9,12 +9,13 @@ const Link=preload("res://scripts/link.gd")
 const Overlay=preload("res://scripts/hud.gd")
 const Actors=preload("res://scripts/actors.gd")
 const Consensus=preload("res://scripts/consensus.gd")
-const ROOMS:={1:preload("res://scripts/intake.gd"),5:preload("res://scripts/manhunt.gd"),6:preload("res://scripts/darkroom.gd")}
+const ROOMS:={1:preload("res://scripts/intake.gd"),5:preload("res://scripts/manhunt.gd"),6:preload("res://scripts/darkroom.gd"),7:preload("res://scripts/pumpworks.gd")}
 var room:=false
 var expedition:=false
 var packet_size:=51
 var next_scare:=0.
 const SOUNDS={
+	"oar":preload("res://assets/foley/oar.wav"),"wake":preload("res://assets/foley/wake.wav"),"hull":preload("res://assets/foley/hull.wav"),
 	"snarl":preload("res://assets/foley/snarl.wav"),"phone":preload("res://assets/foley/phone.wav"),
 	"timber":preload("res://assets/foley/timber.wav"),
 	"thunder":preload("res://assets/foley/thunder.wav"),
@@ -218,7 +219,7 @@ func _build(index:int,menu:=false):
 		world.free()
 	deck=index
 	room=not menu and ROOMS.has(deck)
-	expedition=deck>=7
+	expedition=deck>=8
 	world=ROOMS[deck].new() if room else (Expedition.new() if expedition else (Forest.new() if deck==0 else Factory.new()))
 	world.deck=deck
 	add_child(world)
@@ -231,7 +232,10 @@ func _build(index:int,menu:=false):
 	ambient.stream=SOUNDS.forest if deck==0 else SOUNDS.tunnel
 	ambient.volume_db=-9 if deck==0 else -14
 	ambient.pitch_scale=[1.,.86,1.14,.67,.91][deck] if deck<5 else .92
-	if expedition:
+	if deck==7:
+		ambient.stream=SOUNDS.flood
+		ambient.volume_db=-7.
+	elif expedition:
 		if world.wet:
 			ambient.stream=SOUNDS.flood
 			ambient.volume_db=-6.
@@ -274,6 +278,7 @@ func sound(key:String,db:float=-10.,speed:float=1.,source:Variant=null):
 	p.play()
 
 func _boot(gain:=0.):
+	if deck==7:return
 	var surface:="floor"
 	if deck==0:surface="grate" if -pos.z>=-57 and -pos.z<=-45 else "loam"
 	elif deck==5:surface="grate"
@@ -501,7 +506,7 @@ func _start(index:int,spawn:float):
 	packet_size=51+world.state().size() if room else (65 if expedition else (58 if deck==0 else 51))
 	story_time=0.
 	if spawn<=0 and expedition and deck<12:
-		var hints:PackedStringArray=["","","L / R   Paddeln","L   Visier wischen","Grünes Licht   ·   Luft","W / S   Fahrt     L / R   Weiche","L   Flasche werfen"]
+		var hints:PackedStringArray=["","","","L   Visier wischen","Grünes Licht   ·   Luft","W / S   Fahrt     L / R   Weiche","L   Flasche werfen"]
 		story_line=hints[deck-5]
 		if story_line!="":story_time=4.6
 	_change("play")
@@ -656,7 +661,8 @@ func window_ms(hand:=0)->int:
 	return WINDOWS[difficulty][2 if armed else (1 if hand==3 else 0)]
 
 func _aim()->Vector3:
-	return Basis.from_euler(Vector3(pitch,yaw,0))*Vector3.FORWARD
+	var facing:float=yaw+world.heading if deck==7 else yaw
+	return Basis.from_euler(Vector3(pitch,facing,0))*Vector3.FORWARD
 
 func _looking(point:Vector3,radius:float)->bool:
 	var v:=point-(pos+Vector3.UP*eye_height)
@@ -697,7 +703,7 @@ func _press(id:int,hand:int):
 	var target:=_focus()
 	if scare>0 or falling or health<=0:return
 	if hand==3:
-		if deck in [1,6] or (expedition and not world.can_jump()):return
+		if deck in [1,6,7] or (expedition and not world.can_jump()):return
 		if armed or not _unlocked(1) or jumps>0 or ducked or sliding or climb>0:return
 		target=8
 	elif target==0 and (room or expedition):return
@@ -904,11 +910,30 @@ func _event(id:int):
 		56:shake=.43
 		57:sound("sight",-8.,.77)
 		60:sound("phone",-4.,.97,Vector3(10,1,-20))
+		61,62:
+			if deck==7:
+				var side:=Vector3(-1.64 if id==61 else 1.64,.18,-.64).rotated(Vector3.UP,world.heading)
+				sound("oar",-4.,randf_range(.89,1.08),pos+side)
+		63:sound("wake",-5.,.85)
+		64:
+			sound("switch",-8.,.51)
+			sound("knock",-8.,.54)
+		65:sound("wake",-9.,.52)
+		66:sound("hull",-11.,1.24)
+		67:sound("hull",-5.,.88)
+		68:
+			sound("hull",-1.,1.)
+			sound("wake",-3.5,1.16)
+		69:sound("click",-3.,.61,world.BELL if deck==7 else pos)
+		70:sound("knock",-3.5,.87,Vector3(18.,4.69,-104.36))
 
 func _end(to:String):
 	if mode=="host":net.send(["end",round_id,["kill","dead","won"].find(to),elapsed,matches,clashes])
 	_change(to)
 	if to=="kill":
+		if mode=="guest" and deck==7:
+			monster=desired_monster
+			pos=desired_pos
 		kill_time=0.
 		shake=.47
 		sound("snarl",-1.,1.)
@@ -1242,7 +1267,7 @@ func _scare(seconds:float):
 
 func _effort(dt:float):
 	var free:=not ducked and not sliding and climb<=0 and not falling and not armed
-	if expedition and not world.can_jump():free=false
+	if deck==7 or (expedition and not world.can_jump()):free=false
 	if stamina>=.31:winded=false
 	sprinting=free and sprint_held and not winded and movement.length()>.18 and stumble<=0
 	if sprinting:
@@ -1330,6 +1355,7 @@ func _process(delta:float):
 		if mode=="guest":
 			pos=pos.lerp(desired_pos,1.-exp(-dt*29))
 			monster=monster.lerp(desired_monster,1.-exp(-dt*24))
+			if deck==7:world.heading=lerp_angle(world.heading,world.desired_heading,1.-exp(-dt*29))
 		hurdle=Course.upcoming(deck,-pos.z) if deck<5 and not room else []
 		if mode in ["guest","host"]:
 			sync_time-=dt
@@ -1411,6 +1437,10 @@ func _render(dt:float):
 		var kick:=recoil/.33
 		var jitter:float=shake*preferences[4]
 		cam.rotation=Vector3(pitch+sin(t*66)*jitter*.042+kick*.063,yaw,sway*sin(strider*.5)*(.012 if sprinting else .006)*preferences[4]+cos(t*58.)*jitter*.042)
+		if deck==7:
+			cam.rotation.y+=world.heading
+			cam.rotation.z+=preferences[4]*world.tilt
+			cam.position.y+=preferences[4]*world.keel
 		cam.fov=lerpf(cam.fov,69. if armed else (83. if sprinting else 75.),minf(1.,dt*7))
 		lamp.visible=true
 		lamp.spot_range=23 if deck==0 else 17

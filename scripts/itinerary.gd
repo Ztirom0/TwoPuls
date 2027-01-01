@@ -2,12 +2,12 @@ extends RefCounted
 
 enum { BRIDGE, STORE, BOAT, COLD, DIVE, TRAIN, YARD }
 const ORDER:=[0,1,5,6,2,7,8,9,10,11,12,13,14,15,16,17,18,3,4]
-# The two hand-built maps have their own movement and geometry.
+# The hand-built maps have their own movement and geometry.
 # Remaining entries set the track length (m) and base speed (m/s).
 const LEGS:=[
 	[-1,0,0.,"KRANHALLE"],
 	[-1,0,0.,"NEGATIVLAGER"],
-	[BOAT,500,4.0,"PUMPWERK"],
+	[-1,0,0.,"PUMPWERK"],
 	[COLD,416,3.55,"KÜHLHAUS"],
 	[DIVE,306,2.55,"FLUTSTOLLEN"],
 	[TRAIN,830,6.6,"WERKSBAHN"],

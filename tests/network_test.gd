@@ -140,6 +140,11 @@ func _process(dt):
 					advance()
 			83:
 				if peer_rowed and g.world.speed>0.:
+					g.pos=Vector3(14.5,0,-98.1)
+					step=90
+			90:
+				if g.world.phase==g.world.Phase.MOOR and g.pact.state==1 and g.pact.votes[1]==2:click(2)
+				if observed==7 and g.world.buoy>.2:
 					g._launch(4)
 					step=9
 			9:
@@ -227,6 +232,17 @@ func _process(dt):
 			83:
 				if g.deck==7 and g.world.speed>0. and g.world.last_hand==1:
 					g.net.send(["rowed",g.round_id])
+					step=90
+			90:
+				if g.world.phase==g.world.Phase.MOOR:
+					g.yaw=-.839
+					g.pitch=-.119
+				if g.world.phase==g.world.Phase.MOOR and g._focus()==130:
+					click(2)
+					step=91
+			91:
+				if g.deck==7 and g.world.phase==g.world.Phase.FLOOD and g.world.buoy>.2 and g.pos.y>.6:
+					g.net.send(["observed",g.round_id])
 					step=9
 			9:
 				if g.deck==4 and g.screen=="play" and g._focus()==3 and g.pos.z< -6.94:
