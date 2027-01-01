@@ -1,57 +1,65 @@
 extends SceneTree
+# Drive the complete course at 60 physics steps per second using movement,
+# gaze and two independent hand presses. No teleports, skips or invulnerability.
 var g
-var clock:=0.
-var delay:=0.
-var run_id:=0
+var failures:=0
+var timer:=0.
+var previous:=-1
+var next_click:=0.
+var hit_count:=0
+var seen:={}
+
 func _initialize():call_deferred("go")
+
+func aim(point:Vector3):
+	var v:Vector3=point-g.pos-Vector3.UP*g.eye_height
+	g.yaw=atan2(-v.x,-v.z)
+	g.pitch=atan2(v.y,Vector2(v.x,v.z).length())
+
 func go():
 	g=load("res://main.tscn").instantiate()
 	root.add_child(g)
 	await process_frame
 	g.set_process(false)
-	g.mode="local"
-	g.run_seed=408
-	for d in 8:
-		g._launch(d)
-		var stage_start:float=clock
-		delay=0
-		var clicks:=0
-		while g.screen=="play" and clock-stage_start<155.:
-			var dt:=1./60.
-			g._navigation()
-			var dest:int=g.tracked
-			if dest<0:break
-			var path=g.world.nav.get_id_path(g.world.cell(g.pos),g.world.CELLS[dest])
-			var end:Vector3=g.world.targets[dest]
-			var next:Vector3=g.world.at(path[1]) if path.size()>1 else end
-			if path.size()>1 and not g.world.clear_line(g.pos,next):
-				next=g.world.at(path[0])
-			g.yaw=atan2(g.pos.x-next.x,g.pos.z-next.z)
-			g.movement=Vector2.UP
-			var vote:=0
-			if g.grapple>0: vote=g.counter
-			elif g._focus()==dest:
-				vote=g.need(dest)
+	g.command("shared")
+	while timer<360 and g.screen=="play":
+		if previous!=g.deck:
+			previous=g.deck
+			print("Entering ",g.level_title()," at ",roundi(timer),"s")
+			next_click=timer+.65
+			await process_frame
+		g.hurdle=g.Course.upcoming(g.deck,-g.pos.z)
+		var d:float=-g.pos.z
+		var goal:Vector3=g.goal()
+		var vote:=0
+		g.movement=Vector2.UP
+		aim(goal)
+		if g.safe:
+			if g._focus() in [1,3]:
 				g.movement=Vector2.ZERO
-			elif g.threat>.55 and g.cool<=0:
-				var previous=g.yaw
-				g.yaw=atan2(g.pos.x-g.monster.x,g.pos.z-g.monster.z)
-				if g._seeing() and g._focus()<0:vote=1
-				else:g.yaw=previous
-			elif g.threat>.64 and g.boost_cd<=0 and g._focus()<0:
-				vote=2
-			delay-=dt
-			if vote>0:
-				g.movement=Vector2.ZERO
-				if delay<=0.:
-					g._press(0,vote)
-					g._press(1,vote)
-					delay=.79
-					clicks+=1
-			if g.screen!="play":break
-			g._simulate(dt)
-			clock+=dt
-		print("BEHAVIOR ",d," ",g.screen," ",g.progress," ",int(clock-stage_start),"s ",clicks," actions ",g.pos," enemy ",g.monster)
-		await process_frame
-	quit()
-
+				vote=1 if g.deck==1 else 2
+		elif g.armed:
+			g.movement=Vector2.ZERO
+			if g.health>0 and g.recoil<=0 and g.pump<=0:vote=1 if g.loaded else 2
+		elif g.panic>0:
+			vote=g.reaction
+		elif g._focus()==2:
+			vote=2
+		elif not g.hurdle.is_empty():
+			var h:Array=g.hurdle
+			var key:=str(g.deck)+"-"+str(h[0])
+			var aligned:bool=h[1]!="duct" or absf(g.pos.x-g.world.road(h[0]))<1.2
+			if aligned and not seen.has(key) and h[0]-d<2.78 and h[1] in ["jump","duck","duct"]:
+				vote=1 if h[1]=="jump" else 2
+				if timer>=next_click:seen[key]=true
+		if vote and timer>=next_click:
+			g._press(0,vote)
+			g._press(1,vote)
+			next_click=timer+.29
+		if g.stumble>0:hit_count+=1
+		g._simulate(1./60.)
+		timer+=1./60.
+		if g.screen!="play" and g.screen!="won":
+			print("Stopped at ",g.deck," pos ",g.pos," next ",g.hurdle," gap ",g.spacing," time ",timer)
+	print("Result ",g.screen," ",roundi(timer),"s, stumble frames ",hit_count," targets ",seen.size()," position ",g.pos)
+	quit(0 if g.screen=="won" and g.health==0 else 1)

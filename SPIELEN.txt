@@ -1,52 +1,73 @@
-DOPPELPULS
-Ein Horrorspiel für zwei Personen • Windows 64 Bit • Testversion 0.1
+DOPPELPULS   /   DIE FLUCHT
+Ein Horrorspiel für zwei Personen • Windows 64 Bit • Testversion 0.2
 
-ZWEI PCS MIT STEAM
-1. Auf beiden PCs dieselbe ZIP vollständig entpacken und alle Dateien zusammenlassen.
+03:17 Uhr. Der Transporter liegt im Graben. Etwas knackt zwischen den Bäumen.
+Durch den Regen seht ihr die Lichter einer alten Fabrik. Ihr habt einen Körper,
+zwei Stimmen und genau einen Weg aus dem Wald.
+
+ÜBER STEAM AUF ZWEI PCS
+1. Auf beiden PCs dieselbe ZIP vollständig entpacken. Alle Dateien zusammenlassen.
 2. Mit zwei verschiedenen befreundeten Steam-Konten online gehen. Beide starten
-   Doppelpuls.exe. Im Hauptmenü sollte unten „Steam verbunden“ stehen.
-3. Spieler 1 wählt „Steam-Lobby erstellen“ und dann „Freund einladen“.
-   Alternativ kann Spieler 1 die Lobby-ID kopieren. Spieler 2 wählt
-   „Mit Lobby-ID beitreten“, fügt die Nummer ein und bestätigt „Beitreten“.
-4. Sobald beide verbunden sind, wählt der Host „Abstieg starten“.
-   Eine Einladung am besten erst annehmen, wenn beide Spiele schon laufen.
-   Die Testfassung nutzt Steam-App-ID 480. In Steam kann „Spacewar“ erscheinen.
-   Falls das Overlay fehlt, benutzt die Lobby-ID.
+   Doppelpuls.exe. Unten im Hauptmenü sollte „Steam verbunden“ stehen.
+3. Spieler 1 wählt „Steam-Lobby erstellen“ und „Freund einladen“. Alternativ
+   kopiert der Host die Lobby-ID. Spieler 2 wählt „Mit Lobby-ID beitreten“,
+   fügt die Nummer ein und bestätigt „Beitreten“.
+4. Sind beide verbunden, kann der Host die Checkpoints einschalten und
+   mit „Flucht starten“ loslegen. Standardmäßig sind Checkpoints aus.
 5. Sprecht über Steam-Sprachchat oder einen eigenen Anruf miteinander.
    Das Spiel selbst nimmt kein Mikrofon auf.
 
-STEUERUNG
-Spieler 1 führt den Körper mit WASD. Vorwärts folgt der Blickrichtung.
-Spieler 2 bewegt die Maus und bestimmt, wohin ihr seht.
-Beide klicken mit der eigenen Maus links oder rechts.
-Der Host wartet bis zu 1,1 Sekunden ab dem ersten Klick auf die zweite Person.
-Gleiche Taste und gleiches Ziel lösen eine Aktion aus. Verschiedene Tasten
-brechen ab. Mehrfachklicks einer Person ersetzen den Partner nicht.
+Die Testfassung nutzt Steam-App-ID 480. In Steam kann „Spacewar“ erscheinen.
+Falls das Overlay fehlt, benutzt die Lobby-ID. Startet das Spiel auf beiden
+Rechnern, bevor ihr eine Einladung annehmt.
 
-IM SCHACHT
-Zielt mit dem Punkt auf einen Schalter, kommt näher und folgt der Anzeige.
-Schließt A, B und C ab und kehrt zum Aufzug zurück. Beide klicken rechts.
-Ohne Ziel vor euch erzeugt ein gemeinsamer Linksklick einen Lichtblitz.
-Schaut dem Verfolger dabei ins Gesicht. Ein gemeinsamer Rechtsklick gibt
-euch einen kurzen Temposchub. Bei Gefahr sprintet ihr automatisch.
-Beim ersten Griff pro Ebene bleibt euch noch eine gemeinsame Gegenwehr.
-Die Anzeige „Letzte Chance“ nennt die benötigte Hand.
+EIN KÖRPER
+01 KÖRPER   Der Host läuft mit WASD. Vorwärts folgt der Blickrichtung.
+02 BLICK    Der Gast bewegt die Maus und lenkt damit den Blick.
+BEIDE       Jeder klickt mit der eigenen Maus links oder rechts.
 
-Jede Ebene hat ihre eigene Regel. Im Signalarchiv und im Schacht Null
-sieht online jeweils nur einer von euch den nächsten Schritt. Sagt ihn an.
-Im Kühltrakt und im Fundament hält euer Blick den Verfolger auf.
-Findet die 16 Bandprotokolle, um das zweite Ende zu sehen.
-ESC pausiert für beide und öffnet die Karte. Erneutes ESC setzt fort.
+Der erste Klick startet ein Zeitfenster von 1,1 Sekunden. Gleiche Taste und
+gleiches Ziel lösen die Aktion aus. Verschiedene Tasten heben sich auf.
+Unten seht ihr beide Eingaben. Wenn die Anzeige wackelt, sprecht euch neu ab.
+Zwei Klicks derselben Person ersetzen die Eingabe des Partners nicht.
+ESC pausiert für beide. Erneutes ESC setzt fort.
 
-SPIELSTAND
-Ab der zweiten Ebene speichert der Host den erreichten Abschnitt, die Zeit
-und eure Fundstücke auf seinem PC. Bei einer erneuten Verbindung kann er
-„Fortsetzen“ wählen. Schalter beginnen am Anfang der Ebene von vorn.
-Für lokales Spiel gibt es denselben Speicherplatz. Ein neuer Abstieg
-überschreibt den bisherigen Spielstand beim Erreichen der nächsten Ebene.
+AUF DER FLUCHT
+• Beide links springen über Baumstämme oder Barrikaden. Lauft weiter und
+  springt, wenn die Aufforderung orange wird.
+• Beide rechts ducken sich unter Ästen oder Rohren hindurch. Bei einem
+  Schacht mittig an die Öffnung laufen, dann gemeinsam rechts hochziehen.
+• „Links vorbei“ und „Rechts vorbei“ sind Laufrichtungen. Der Körper weicht
+  aus, während der Blick die nächste Kurve vorbereitet.
+• Auf dem Querband im Presswerk zieht es euch nach links. Steuert gemeinsam
+  nach rechts zur Lücke oder springt kurz über das laufende Band.
+• Vor dem Tor mittig auf den Ausgang schauen und gemeinsam rechts ziehen.
+• Bei „Abwehren“ habt ihr insgesamt 2,22 Sekunden. Die beiden Klicks auf die
+  angezeigte Taste müssen innerhalb von 750 Millisekunden eintreffen.
+  Ein Fehler kostet euch Vorsprung. Der Abstand steht oben links.
+
+ATEMPAUSEN
+Im Presswerk und in der Gießerei bleibt ihr sicher, bis ihr zusammen den
+Hauptschalter oder die Kühlpumpe betätigt. Schaut euch vorher um. Die rote
+Notfackel schützt euch einmal im jeweiligen Abschnitt, wenn ihr sie mitnehmt.
+Im ersten Lüftungsschacht könnt ihr bis zum Absprung verschnaufen.
+Im Werkschutz endet die Ruhe, sobald ihr die Shotgun aufhebt.
+
+FINALE
+Nehmt die Shotgun gemeinsam mit rechts. Spieler 1 hält Abstand. Spieler 2
+zielt auf Kopf oder Brust. Beide links schießen, beide rechts laden nach.
+Jetzt zählt ein Abstand von maximal 480 Millisekunden zwischen euren Klicks.
+Nach einem Treffer wechselt das Wesen die Seite. Drei Treffer beenden die Jagd.
+
+CHECKPOINTS
+Ohne Checkpoints beginnt ihr nach einem Tod wieder am Transporter. Mit
+Checkpoints startet ihr am letzten Abschnittsbeginn oder Zwischenpunkt.
+Diese Punkte gelten für die laufende Partie. Wenn ihr ins Hauptmenü
+zurückkehrt oder das Spiel beendet, endet die Partie.
 
 LOKAL AN EINEM PC
-Controller und Maus    Spieler 1 nutzt linken Stick und LB/RB.
+Vor der Gerätewahl könnt ihr im lokalen Menü die Checkpoints einschalten.
+Controller und Maus    Spieler 1 nutzt den linken Stick und LB/RB.
                       Spieler 2 nutzt die Maus mit beiden Maustasten.
 Zwei Controller        Spieler 1 nutzt den linken Stick von Pad 1.
                       Spieler 2 nutzt den rechten Stick von Pad 2.
@@ -61,7 +82,7 @@ Das Spiel enthält flackerndes Licht, helle Blitze und plötzliche Geräusche.
 Kamerabewegung, Lautstärke, Maus und Grafik sind einstellbar. Falls das
 Spiel ruckelt, unter „Einstellungen“ die Grafik auf „Niedrig“ schalten.
 
-Technik und Credits
+TECHNIK UND CREDITS
 Godot 4.5.2, GodotSteam 4.24, Steamworks, Barlow Condensed und IBM Plex Mono.
 Die Lizenztexte liegen im Spielordner. Die Kulisse, Figuren und Effekte
 wurden für Doppelpuls gestaltet. Umgebung, Schrei und Atem wurden mit

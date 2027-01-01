@@ -29,79 +29,150 @@ func run():
 	c.press(0,2,0,1)
 	c.update(1102)
 	check(c.state==c.Result.TIMEOUT,"timeout")
+	for ms in [480,750,1100]:
+		for t in range(ms-8,ms+9):
+			c.clear()
+			c.press(0,1,1,0,ms)
+			check(c.press(1,1,1,t,ms)==(1 if t<=ms else 0),"window %d, lag %d" % [ms,t])
 	var g=load("res://main.tscn").instantiate()
 	root.add_child(g)
 	await process_frame
 	g.set_process(false)
+	check(not g.checkpoints,"no checkpoints by default")
 	g.command("shared")
-	for d in 8:
-		if d: g.command("continue")
-		check(g.deck==d and g.screen=="play","stage "+str(d))
-		print("Testing ",g.level_title())
-		for x in g.world.size:
-			for z in g.world.size:
-				var v:=Vector2i(x,z)
-				if g.world.free_cell(v):
-					check(g.world.nav.get_id_path(g.world.CELLS[3],v).size()>0,"walkable "+str(v))
-		for target in [4,5,0,1,2,3]:
-			var dest:Vector3=g.world.targets[target]
-			var v:Vector2i=g.world.cell(dest)
-			g.pos=g.world.at(v)
-			g.yaw=atan2(g.pos.x-dest.x,g.pos.z-dest.z)
-			check(g._focus()==target,"target "+str(target))
-			if target<3:
-				var old:Array=g.progress.duplicate()
-				g._press(0,1)
-				g._press(1,2)
-				check(g.progress==old and g.pact.state==c.Result.CONFLICT,"mismatch ignored")
-				for k in 12:
-					if g.done(target):break
-					var hand:int=g.need(target)
-					g._press(1,hand)
-					g._press(0,hand)
-				check(g.done(target),"finish panel "+str(target))
-			else:
-				var hand:=2 if target==3 else 1
-				g._press(0,hand)
-				g._press(1,hand)
-		check(g.screen==("next" if d<7 else "won"),"level end")
-		check(g.found_count()==2*(d+1),"records")
-		await process_frame
-	g.command("continue")
-	check(g.deck==0 and g.found_count()==0,"restart")
-	g._press(1,1)
+	check(g.deck==0 and g.screen=="play","forest start")
 	g._press(0,1)
-	check(g.cool==8.,"flash")
 	g._press(1,2)
-	g._press(0,2)
-	check(g.boost>2.,"escape")
+	check(g.pact.state==3 and g.jumps==0 and g.slide_time==0,"mismatch does nothing")
+	g._press(0,1)
+	g._press(1,1)
+	check(g.jumps>0,"jump agreed")
 	g._pause(true)
 	check(g.screen=="pause" and g.pact.state==0,"pause")
 	g._pause(false)
-	g._wake()
-	g.monster=g.pos+Vector3.FORWARD*.7
-	g.stun=0
-	g._enemy(.02)
-	check(g.screen=="play" and g.grapple>0,"last chance")
-	g._press(0,g.counter)
-	g._press(1,3-g.counter)
-	check(g.grapple>0,"wrong hands do not free player")
-	g._press(1,g.counter)
-	g._press(0,g.counter)
-	check(g.grapple==0 and g.stun>0,"counter")
-	g.stun=0
-	g._enemy(.02)
-	check(g.screen=="kill","capture")
+	g._launch(1)
+	for i in 900:g._simulate(.033)
+	check(g.safe and not g.active and g.screen=="play","safe during exploration")
+	g.pos=Vector3(5.,0,10.)
+	g.yaw=-PI/2
+	check(g._focus()==7,"flare position")
+	g._press(0,1)
+	g._press(1,1)
+	check(g.flare,"flare picked up")
+	g.pos=Vector3(-5.,0,10.)
+	g.yaw=PI/2
+	g._press(0,1)
+	g._press(1,2)
+	check(g.safe and not g.active,"conflict at breaker")
+	g._press(0,1)
+	g._press(1,1)
+	check(not g.safe and g.active,"lever starts chase")
+	g.stun=0.
+	g.monster=g.pos+Vector3.BACK*.73
+	g._chase(.01)
+	check(not g.flare and g.stun>0. and g.screen=="play","flare consumed")
+	g.stun=0.
+	g.monster=g.pos+Vector3.BACK*.73
+	g._chase(.01)
+	check(g.screen=="kill","caught")
 	g._end("dead")
 	g.command("continue")
-	check(g.screen=="play" and g.completed()==0,"retry")
-	g.command("leave")
-	check(g.screen=="main","home")
-	g.saved=[4,524,7,456.3]
+	check(g.deck==0 and g.retries==1,"full restart")
+	g.command("home")
+	g.command("local")
+	g.command("toggle")
 	g.command("shared")
-	check(g.screen=="checkpoint","checkpoint offered")
-	g.command("checkpoint")
-	check(g.deck==4 and g.run_seed==524 and g.tapes==7 and g.elapsed==456.3,"resume data")
+	check(g.checkpoints,"opt in")
+	g._launch(2)
+	g.pos=g.world.trail(14.)
+	g.hurdle=g.Course.HAZARDS[2][0]
+	g._press(0,2)
+	g._press(1,2)
+	for j in 900:g._simulate(.033)
+	check(g.safe and g.ducked and not g.active and g.screen=="play","first hatch locks safely")
+	g.pos=g.world.trail(43.6)
+	g._simulate(.016)
+	check(not g.safe and g.active and g.spacing>15,"chase resumes after duct")
+	g.pos=g.world.trail(76.5)
+	g._simulate(.016)
+	var saved_m:float=g.checkpoint_m
+	g._end("dead")
+	g.command("continue")
+	check(g.deck==2 and saved_m>0. and absf(g.pos.z+saved_m)<.02,"checkpoint restart")
+	g._launch(0)
+	g.pos=g.world.trail(71.1)
+	g._simulate(.016)
+	check(g.panic>0 and g.window_ms()==750,"ambush")
+	g._press(0,1)
+	g._press(1,2)
+	check(g.panic>0,"conflict during ambush")
+	g._press(1,g.reaction)
+	g._press(0,g.reaction)
+	check(g.panic==0 and g.stun>1,"deflected ambush")
+	g.pos=g.world.trail(125.1)
+	for i in 140:g._simulate(.016)
+	check(g.panic==0 and g.stumble>0,"late reaction")
+	g._launch(0)
+	g.pos=g.world.trail(24.)
+	g.movement=Vector2.UP
+	for j in 35:g._move(.016)
+	check(g.pos.z> -25. and g.stumble+g.feedback_cd>0,"log collision")
+	g._press(0,1)
+	g._press(1,1)
+	for j in 50:
+		g._simulate(.016)
+	check(g.pos.z< -25.,"jump over log")
+	for index in 4:
+		g._launch(index)
+		g.safe=false
+		g.powered=10.
+		for h in g.Course.HAZARDS[index]:
+			var shift:float=h[0]
+			g.pos=g.world.trail(shift-1.6)
+			g.pos.x=g.world.road(shift)
+			g.hurdle=h
+			g.yaw=0.
+			g.movement=Vector2.UP
+			g.jumps=0.
+			g.slide_time=0.
+			for j in 12:g._move(.025)
+			check(-g.pos.z<shift,"blocked %d %s"%[index,h[1]])
+			g.stumble=0.
+			if h[1]=="duct":
+				g.pos=g.world.trail(shift-1.5)
+				g.pos.x=g.world.road(shift)
+				check(g._focus()==6,"duct alignment")
+				g._action(2,6)
+				for k in 32:g._move(.025)
+				check(g.ducked and -g.pos.z>=shift,"duct climb")
+				g.ducked=false
+		await process_frame
+	g._launch(1,92.)
+	var x:float=g.pos.x
+	g._move(.05)
+	check(g.pos.x<x-.1,"conveyor pulls left")
+	g.movement=Vector2.RIGHT
+	g._move(.05)
+	check(g.pos.x>x,"countersteer on conveyor")
+	g._jump()
+	g.movement=Vector2.ZERO
+	x=g.pos.x
+	g._move(.05)
+	check(is_equal_approx(g.pos.x,x),"airborne over conveyor")
+	g._launch(4)
+	g.pos=g.world.trail(7.)
+	g.pitch=-.21
+	g._press(1,2)
+	g._press(0,2)
+	check(g.armed and g.window_ms()==480,"pickup and new window")
+	g._press(1,1)
+	g._press(0,2)
+	check(g.loaded and g.health==3,"no shot on disagreement")
+	g.yaw=PI
+	g._press(0,1)
+	g._press(1,1)
+	check(not g.loaded and g.health==3,"aim matters")
+	g._launch(0)
 	g.mode="host"
 	var motion:=InputEventMouseMotion.new()
 	motion.relative=Vector2(70,50)
@@ -110,11 +181,6 @@ func run():
 	g.mode="guest"
 	g._input(motion)
 	check(g.yaw!=0 and g.pitch!=0,"guest camera")
-	g.focus=0
-	g.progress[0]=0
-	check(not g.my_clue(),"guest hidden clue")
-	g.progress[0]=1
-	check(g.my_clue(),"guest clue")
 	g.mode="local"
 	g.layout="pads"
 	g.pads=[5,8]

@@ -12,6 +12,7 @@ var votes := [NONE, NONE]
 var state := Result.IDLE
 var target := -1
 var deadline := 0
+var interval := WINDOW_MS
 var remaining := 0.0
 
 func clear() -> void:
@@ -23,14 +24,14 @@ func clear() -> void:
 
 func update(now: int) -> void:
 	if state == Result.WAITING:
-		remaining = clampf(float(deadline - now) / WINDOW_MS, 0, 1)
+		remaining = clampf(float(deadline - now) / interval, 0, 1)
 		if now > deadline:
 			state = Result.TIMEOUT
 			deadline = now + RESULT_MS
 	elif state != Result.IDLE and now > deadline:
 		clear()
 
-func press(player: int, hand: int, focus: int, now: int) -> int:
+func press(player: int, hand: int, focus: int, now: int, window: int = WINDOW_MS) -> int:
 	update(now)
 	if player not in [0,1] or hand not in [LEFT,RIGHT]:
 		return NONE
@@ -39,7 +40,8 @@ func press(player: int, hand: int, focus: int, now: int) -> int:
 		votes[player] = hand
 		target = focus
 		state = Result.WAITING
-		deadline = now + WINDOW_MS
+		interval = maxi(1,window)
+		deadline = now + interval
 		remaining = 1.0
 	elif votes[player] == NONE:
 		votes[player] = hand
@@ -53,4 +55,3 @@ func press(player: int, hand: int, focus: int, now: int) -> int:
 			state = Result.MATCH
 			return hand
 	return NONE
-

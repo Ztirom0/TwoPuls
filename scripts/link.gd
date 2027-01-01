@@ -6,7 +6,7 @@ extends Node
 signal changed
 signal received(packet: Array)
 signal dropped(reason: String)
-const VERSION := "dp-pump-04"
+const VERSION := "dp-escape-02"
 const CHANNEL := 18462
 const TIMEOUT := 14000
 var api
@@ -22,7 +22,6 @@ var me := 0
 var last_packet := 0
 var last_hello := 0
 var probe: ENetMultiplayerPeer
-var local_id := 0
 var accepting := true
 var requested := 0
 
@@ -224,5 +223,3 @@ func loopback(server: bool, port: int):
 
 func _exit_tree():
 	leave()
-
-
