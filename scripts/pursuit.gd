@@ -122,7 +122,7 @@ func build(w):
 			var pos:Vector3=w.trail(d)
 			var extent:=maxf(.43,split(d)-2.15)
 			w.root=Transform3D(Basis.IDENTITY,pos)
-			w.batch("s","rock",Vector3(0,-.17,0),Vector3(extent*1.86,1.93+.37*sin(j*3.1),3.12),Vector3(.1,.18,.07))
+			w.batch("slate","rock",Vector3(0,-.17,0),Vector3(extent*1.86,1.93+.37*sin(j*3.1),3.12),Vector3(.1,.18,.07))
 			if j%2==0:
 				w.batch("fir","pine",Vector3(0,7.53,0),Vector3.ONE,Vector3(.05*sin(j),j,.033))
 				w.batch("bough","needle",Vector3(0,-.24,0),Vector3.ONE,Vector3(.05*sin(j),j,.033))
@@ -166,22 +166,16 @@ func _build_tree(w,index:int):
 	var side:=1. if index%2==0 else -1.
 	var pivot:Node3D=w.group(w,w.trail(d)+Vector3(side*3.49,.34,0))
 	fallen.append(pivot)
-	var trunk:=CylinderMesh.new()
-	trunk.bottom_radius=.385
-	trunk.top_radius=.119
-	trunk.height=11.4
-	trunk.radial_segments=18
-	var bark=w.shape(pivot,"t","pine",Vector3.UP*5.7,Vector3.ONE)
-	bark.mesh=trunk
+	w.sculpt(pivot,"windfall",Vector3.ZERO,"pine")
 	w.shape(pivot,"t","brass",Vector3.DOWN*.016,Vector3(.66,.035,.66))
 	w.shape(w,"t","pine",pivot.position-Vector3.UP*.24,Vector3(.86,.43,.86))
 	for j in 10:
 		var phi:=float(j)*2.399
-		w.shape(pivot,"t","pine",Vector3(.32*cos(phi),.17,.32*sin(phi)),Vector3(.088,.88+.32*sin(phi),.09),Vector3(.14,0,.07))
+		w.shape(pivot,"bark","pine",Vector3(.32*cos(phi),.17,.32*sin(phi)),Vector3(.088,.88+.32*sin(phi),.09),Vector3(.14,0,.07))
 	for j in 16:
 		var rot:=float(j)*2.39
 		var branch:=Vector3(.94*cos(rot),.47,.94*sin(rot))
-		var twig=w.shape(pivot,"t","pine",Vector3.UP*(7.54+j*.224)+branch*.58,Vector3(.082,1.51,.082))
+		var twig=w.shape(pivot,"sprig","pine",Vector3.UP*(7.54+j*.224)+branch*.58,Vector3(.082,1.51,.082))
 		twig.quaternion=Quaternion(Vector3.UP,branch.normalized())
 	w.shape(pivot,"bough","needle",Vector3.UP*6.86,Vector3(.8,.33,.8))
 	for y in [1.73,5.21]:
@@ -190,7 +184,7 @@ func _build_tree(w,index:int):
 			w.shape(pivot,"t","dim",Vector3.UP*(y+stripe),Vector3(radius,.083,radius))
 	var burst:Node3D=w.group(w,w.trail(d))
 	for j in 31:
-		w.shape(burst,"b","pine" if j%3 else "brass",Vector3.ZERO,Vector3(.04,.04,.19))
+		w.shape(burst,"bark","pine" if j%3 else "brass",Vector3.ZERO,Vector3(.04,.04,.19))
 	splinters.append(burst)
 
 func draw(age:float):

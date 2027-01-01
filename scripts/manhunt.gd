@@ -269,9 +269,8 @@ func _wall(i:int,normal:Vector2i,zone:int,height:float):
 			pipe(Vector3(0,y,.28),.38,8.93,"aqua" if (j+i)%2 else "steel",1)
 			for x in [-3.65,-1.27,1.27,3.65]:pipe(Vector3(x,y,.28),.48,.12,"rust",1)
 		for x in [-2.46,2.53]:
-			batch("coil","wine",Vector3(x,1.67,.62),Vector3(.73,.73,.73),Vector3(PI*.5,0,0))
-			pipe(Vector3(x,1.67,.5),.17,.33,"brass",2)
-			for j in 3:box(Vector3(x,1.67,.61),Vector3(.04,.66,.05),"wine",Vector3(0,0,j*PI/3.))
+			casting("wheel","selvage",Vector3(x,1.67,.614),Vector3.ONE*.726,Vector3(0,0,.57*x))
+			pipe(Vector3(x,1.67,.477),.17,.33,"brass",2)
 		pipe(Vector3(0,3.79,.16),.23,9.1,"rust",1)
 	elif zone==4:
 		for j in 6:
@@ -304,9 +303,8 @@ func _fan(center:Vector3):
 	for r in [3.78,3.32]:batch("coil","steel",center+Vector3.BACK*.23,Vector3.ONE*r,Vector3(PI*.5,0,0))
 	var fan:=group(self,root*(center+Vector3.BACK*.32),root.basis.get_euler().y)
 	_blades.append(fan)
-	for k in 7:
-		var rot:=k*TAU/7.
-		shape(fan,"b","steel",Vector3(cos(rot),sin(rot),0.),Vector3(1.49,.36,.081),Vector3(.49,0,rot+.19))
+	sculpt(fan,"rotor",Vector3.ZERO,"steel",Vector3.ONE*3.59)
+	batch("coil","steel",center+Vector3.BACK*.67,Vector3(3.82,.423,3.82),Vector3(PI*.5,0,0))
 	pipe(center+Vector3.BACK*.42,.63,.36,"rust",2)
 	for j in 10:
 		var x:float=(float(j)-4.5)*.355
@@ -357,7 +355,8 @@ func _barrier(i:int,kind:int):
 		light(Vector3(x*.87,1.34,1.15),WARM,1.5,5.)
 
 func _hoist(high:float,index:int):
-	root.origin.y+=high-1.27
+	var original:=root.origin
+	root.origin+=Vector3.UP*(high-1.27)+root.basis.z*1.72
 	for x in [-.44,.44]:
 		box(Vector3(0,x,0),Vector3(8.97,.24,.78),"ochre")
 	for j in 12:
@@ -367,18 +366,24 @@ func _hoist(high:float,index:int):
 	shape(lift,"b","ochre",Vector3(0,-.42,0),Vector3(1.64,.77,1.32))
 	for j in [-1,1]:
 		shape(lift,"t","dark",Vector3(j*.31,-1.8,0),Vector3(.065,2.59,.065))
-	shape(lift,"b","stripe",Vector3(0,-3.04,0),Vector3(1.11,.67,.67))
-	shape(lift,"coil","steel",Vector3(0,-3.62,0),Vector3(.81,1.15,1.17),Vector3(PI*.5,0,0))
-	root.origin.y-=high-1.27
+	sculpt(lift,"case",Vector3(0,-3.04,0),"stripe",Vector3(1.11,.67,.67))
+	for side in [-1,1]:
+		sculpt(lift,"vessel",Vector3(0,-3.04,side*.341),"steel",Vector3(.553,.128,.553),Vector3(PI/2,0,0))
+		shape(lift,"t","dark",Vector3(0,-3.04,side*.417),Vector3(.221,.108,.221),Vector3(PI/2,0,0))
+		for y in [-.222,.222]:
+			shape(lift,"t","steel",Vector3(.437*side,-3.04+y,.333),Vector3(.081,.089,.081),Vector3(PI/2,0,0))
+	sculpt(lift,"hook",Vector3(0,-3.805,0),"selvage",Vector3.ONE*1.262)
+	root.origin=original
 
 func _pallet(side:float):
 	for j in 6:box(Vector3(2.48*side,.17,(j-2.5)*.29),Vector3(1.79,.25,.26),"rust")
 	for z in [-.54,.54]:
 		for x in [-.55,.55]:
 			var p:=Vector3(2.48*side+x,.97,z)
-			pipe(p,.97,1.49,"wine" if z>0 else "aqua")
+			casting("drum","wine" if z>0 else "aqua",p,Vector3(.97,1.49,.97))
 			for y in [-.68,-.21,.21,.68]:pipe(p+Vector3.UP*y,.99,.065,"steel")
 			pipe(p+Vector3.UP*.74,.89,.036,"tar")
+			pipe(p+Vector3(.31,.77,.09),.123,.067,"brass")
 
 func _electric_arc(i:int):
 	var at:=Vector3(2.48*(1 if i%2==0 else -1),3.12,-.22)
@@ -414,20 +419,8 @@ func _sacks(i:int,high:float):
 		for j in 3:
 			var rail:=Vector3(3.17*side,high-.6,(j-1)*2.85)
 			_solid(root*rail,Vector2(.59,.59))
-			var n:=group(self,root*rail,root.basis.get_euler().y-side*1.14+j*.48)
 			var length:=high*.49+rng.randf_range(-.37,.37)
-			shape(n,"t","steel",Vector3.DOWN*length*.5,Vector3(.047,length,.047))
-			# Bundles suspended from the laundry conveyor have disturbingly
-			# human proportions. A flattened strap binds the two halves.
-			var body:=Vector3.DOWN*length
-			shape(n,"s","cloth",body+Vector3(.048,.89,.032),Vector3(.367,.495,.393),Vector3(.1,.0,-.24))
-			shape(n,"s","cloth",body+Vector3.UP*.326,Vector3(.731,1.083,.557))
-			shape(n,"s","cloth",body+Vector3.DOWN*.423,Vector3(.521,1.272,.463))
-			shape(n,"s","cloth",body+Vector3(0.,-.91,.082),Vector3(.387,.421,.419))
-			for y in [-.43,.004,.52,.872]:
-				var w:=.697 if y<0 else (.628 if y<.1 else (.54 if y<.7 else .41))
-				shape(n,"t","wine" if y<-.4 else "rubber",body+Vector3.DOWN*y,Vector3(w,.062,w*.829))
-			shape(n,"b","bone",body+Vector3(-.097,.318,.304),Vector3(.101,.162,.014),Vector3(.14,0.,-.19))
+			var n:=suspended(self,root*rail,length+1.12,i+j,root.basis.get_euler().y-side*1.14+j*.48)
 			hanging.append(n)
 
 # Walls are registered in every bay they touch. Sweeping X and Z in

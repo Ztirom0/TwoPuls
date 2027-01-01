@@ -92,48 +92,44 @@ func surface(key:String,kind:int,tint:String)->ShaderMaterial:
 	w.paint[key]=mat
 	return mat
 
+# Two dense continuous meshes, sculpted in rest space and weighted to
+# 17 pivots. A single rig drives skin, teeth, nails, hair and restraints.
+const HULL=preload("res://assets/stalker_hull.res")
+const SKULL=preload("res://assets/stalker_skull.res")
+const DERMIS=preload("res://assets/dermis.gdshader")
+var rig:Skeleton3D
+var bones:Array[Node3D]=[]
+var heels:Array[Node3D]=[]
+var neck:Node3D
+var chains:Array[Node3D]=[]
+var iris:ShaderMaterial
+var wrappings:Node3D
+
+func _skin(asset:ArrayMesh,material:ShaderMaterial,offset:Vector3):
+	var binding:=Skin.new()
+	for i in bones.size():
+		var rest:=rig.get_bone_rest(i)
+		binding.add_bind(i,rest.affine_inverse()*Transform3D(Basis.IDENTITY,offset))
+	var part_mesh:=MeshInstance3D.new()
+	part_mesh.mesh=asset
+	part_mesh.skin=binding
+	part_mesh.skeleton=NodePath("..")
+	part_mesh.material_override=material
+	# Flexible digits, the raised hands and the forward lunge all exceed
+	# the mesh's neutral bounds at some point in the chase.
+	part_mesh.custom_aabb=AABB(Vector3(-1.6,-.38,-1.23),Vector3(3.2,2.95,3.55))
+	rig.add_child(part_mesh)
+
+func _palette(key:String,kind:int)->ShaderMaterial:
+	var mat:=ShaderMaterial.new()
+	mat.shader=DERMIS
+	mat.set_shader_parameter("grain",w.FIELD)
+	mat.set_shader_parameter("region",kind)
+	w.paint[key]=mat
+	return mat
+
 func make(world,cam:Camera3D):
-	w=world
-	stalker=w.group(w)
-	spine=w.group(stalker,Vector3(0,1.01,0))
-	flesh=surface("mask",0,"a19279")
-	surface("hide",1,"433c38")
-	surface("sinew",1,"845449")
-	surface("ash",1,"756557")
-	surface("gum",2,"531915")
-	surface("enamel",3,"bd9865")
-	surface("locks",4,"140e0f")
-	marrow=surface("cord",6,"702520")
-	glisten=surface("slick",7,"887673")
-	surface("pit",5,"180605")
-	surface("orbit",2,"0b0506")
-	surface("talon",3,"332d26")
-	# Tapered waist, flared rib cage, hunched back and raised vertebrae.
-	strip(spine,"hide",[Vector3(0,-.077,.018),Vector3(0,.01,0),Vector3(0,.14,.012),Vector3(0,.25,.014),Vector3(0,.38,-.006),Vector3(0,.51,-.034),Vector3(0,.62,-.052),Vector3(0,.70,-.064),Vector3(0,.78,-.056),Vector3(0,.82,-.039)],[.035,.188,.122,.114,.179,.251,.278,.244,.144,.012],.69,23)
-	strip(spine,"hide",[Vector3(0,.58,-.06),Vector3(0,.68,.019),Vector3(0,.79,.112),Vector3(0,.867,.14)],[.136,.128,.088,.048],1.,14)
-	strip(spine,"ash",[Vector3(0,.224,.107),Vector3(0,.318,.146),Vector3(0,.485,.148),Vector3(0,.607,.152),Vector3(0,.687,.126)],[.005,.028,.024,.044,.014],.63,12)
-	for k in 9:
-		part(spine,"ash",Vector3(0,.21+.067*k,-.108-.125*sin(.27*k)),Vector3(.048,.075,.09),Vector3(.38,0,0))
-	for s in [-1,1]:
-		for i in 7:
-			var y:=.282+.05*i
-			var x:=.127+.022*i
-			strip(spine,"ash" if i%3 else "hide",[Vector3(.018*s,y+.04,.139),Vector3(x*.48*s,y+.018,.161+.006*cos(i*3.1)),Vector3(x*.81*s,y-.012,.116),Vector3(x*s,y-.018,.015),Vector3(x*.86*s,y+.047,-.144)],[.01,.021,.013,.024,.004],.77)
-		for i in 4:
-			strip(spine,"sinew",[Vector3(.032*s,.19,.085),Vector3(.037*s,.32,.153),Vector3(.028*s,.56,.165),Vector3((.02+.013*i)*s,.692,.124),Vector3((.041+.015*i)*s,.846,.183)],[.004,.012,.017,.008,.003],.85)
-		for j in 4:
-			strip(spine,"hide",[Vector3(.028*s,.657-.012*j,.136),Vector3(.108*s,.686-.01*j,.147-.004*j),Vector3(.21*s,.683-.011*j,.12),Vector3(.324*s,.641-.013*j,.084)],[.008,.014,.017,.007])
-		# Asymmetric splintered spurs project from each shoulder blade.
-		for j in 6:
-			var base:=Vector3(s*(.154+j*.029),.67-j*.014,-.06)
-			var tip:=base+Vector3(s*(.101+j*.025),.283-.065*j+.035*sin(s+j),-.202+.04*cos(j))
-			strip(spine,"hide",[base,base.lerp(tip,.3)+Vector3.UP*.046,base.lerp(tip,.69)+Vector3.UP*.024,tip],[.056,.048,.025,.001],.67)
-		_limb(s)
-	_skull()
-	flush()
-	aura=w.light(Vector3(0,1.6,-.52),Color("cc4728"),1.3,2.4,stalker)
-	cold_glint=w.light(Vector3(-.26,2.10,.44),Color("acd8e5"),.025,.84,stalker)
-	cold_glint.light_volumetric_fog_energy=0.
+	make_creature(world,world)
 	for s in [-1,1]:
 		var hand:=Glove.new()
 		cam.add_child(hand)
@@ -141,114 +137,231 @@ func make(world,cam:Camera3D):
 		hand.fit(s)
 		hand.visible=false
 
+func make_creature(world,parent:Node3D)->Node3D:
+	w=world
+	stalker=w.group(parent)
+	spine=w.group(stalker,Vector3(0,1.01,0))
+	neck=w.group(spine,Vector3(0,.622,-.059))
+	head=w.group(neck,Vector3(0,.219,.199))
+	jaw=w.group(head)
+	bones.assign([stalker,spine,neck,head,jaw])
+	flesh=_palette("mask",1)
+	var hide:=_palette("hide",0)
+	iris=_palette("iris",2)
+	surface("gum",2,"481615")
+	surface("enamel",3,"bbac84")
+	_palette("locks",3)
+	_palette("wrapping",4)
+	marrow=surface("cord",6,"702520")
+	glisten=surface("slick",7,"887673")
+	surface("pit",5,"260506")
+	surface("orbit",2,"220f10")
+	surface("talon",3,"463831")
+	for s in [-1,1]:_limb(s)
+	_restraint()
+	_skull()
+	flush()
+	rig=Skeleton3D.new()
+	stalker.add_child(rig)
+	# The Node3D hierarchy already propagates the parents' transforms.
+	# Each skin matrix therefore takes a pose in stalker space.
+	var local:=stalker.global_transform.affine_inverse()
+	for i in bones.size():
+		rig.add_bone("joint_%02d"%i)
+		var rest:=local*bones[i].global_transform
+		rig.set_bone_rest(i,rest)
+		rig.set_bone_pose(i,rest)
+	_skin(HULL,hide,Vector3.ZERO)
+	_skin(SKULL,flesh,Vector3(0,1.851,.14))
+	aura=w.light(Vector3(0,1.6,-.52),Color("cc4728"),1.3,2.4,stalker)
+	cold_glint=w.light(Vector3(-.26,2.10,.44),Color("acd8e5"),.025,.84,stalker)
+	cold_glint.light_volumetric_fog_energy=0.
+	return stalker
+
 func _limb(s:int):
-	var upper=w.group(spine,Vector3(.294*s,.635,.019))
+	var upper:Node3D=w.group(spine,Vector3(.302*s,.632,.005))
+	var elbow:Node3D=w.group(upper,Vector3(.206*s,-.555,-.09))
+	var wrist:Node3D=w.group(elbow,Vector3(.039*s,-.525,.161))
+	var thigh:Node3D=w.group(stalker,Vector3(.111*s,1.003,-.018))
+	var knee:Node3D=w.group(thigh,Vector3(.056*s,-.445,.091))
+	var heel:Node3D=w.group(knee,Vector3(.015*s,-.43,-.175))
+	bones.append_array([upper,elbow,wrist,thigh,knee,heel])
 	arms.append(upper)
-	strip(upper,"hide",[Vector3(-.12*s,.055,0),Vector3(-.012*s,.016,0),Vector3(.071*s,-.106,0),Vector3(.099*s,-.263,-.017),Vector3(.112*s,-.445,-.022),Vector3(.114*s,-.571,-.05)],[.051,.119,.099,.076,.048,.052],.96,12)
-	strip(upper,"sinew",[Vector3(-.044*s,.016,.045),Vector3(.025*s,-.16,.071),Vector3(.052*s,-.31,.048),Vector3(.112*s,-.54,-.01)],[.014,.042,.032,.006],.72)
-	for j in 5:
-		var u:float=.02*j
-		strip(upper,"hide",[Vector3(-.06*s,.045-u,.11),Vector3(u*s,-.067,.111-u*.44),Vector3((.052+u)*s,-.237,.081-u*.56),Vector3((.083+u*.44)*s,-.473,.02)],[.002,.012,.008,.001])
-	var elbow=w.group(upper,Vector3(.114*s,-.56,-.05))
 	elbows.append(elbow)
-	strip(elbow,"hide",[Vector3(0,.037,0),Vector3(.002*s,-.053,0),Vector3(.004*s,-.164,.025),Vector3(-.02*s,-.291,.042),Vector3(-.048*s,-.47,.062),Vector3(-.053*s,-.574,.086)],[.061,.077,.081,.053,.032,.04],.88,12)
-	strip(elbow,"ash",[Vector3(.018*s,-.068,.011),Vector3(.035*s,.002,-.053),Vector3(.051*s,.097,-.108)],[.052,.049,.001])
-	for j in 3:
-		strip(elbow,"sinew",[Vector3(.043*s,-.036,.01),Vector3((.028+j*.02)*s,-.226,.074-j*.024),Vector3((-.041+j*.012)*s,-.51,.092-j*.02)],[.008,.012,.006])
-	if s<0:
-		# The ripped metal restraint is still cutting into one wrist.
-		for index in 3:
-			var y:=.397+.043*index
-			strip(elbow,"rust" if index!=1 else "rubber",[Vector3(-.047*s,-y,.058),Vector3(-.047*s,-y-.008,.061),Vector3(-.047*s,-y-.033,.062),Vector3(-.047*s,-y-.043,.063)],[.045,.058,.058,.047],1.,15)
-		for j in 5:
-			var loop:=Vector3(.113+.023*sin(j),-.473-.052*j,.063)
-			part(elbow,"rust",loop,Vector3(.036,.077,.034),Vector3(.3*j,.55,.13))
-	var wrist=w.group(elbow,Vector3(-.053*s,-.568,.083))
 	wrists.append(wrist)
-	strip(wrist,"hide",[Vector3.ZERO,Vector3(.004*s,-.063,.01),Vector3(0,-.14,.026),Vector3(0,-.172,.028)],[.039,.061,.084,.032],.55,12)
-	for j in 5:
-		var x:float=(j-2.0)*s
-		var length:=.16+.047*(2-absf(j-2))
-		var root:=Vector3(.033*x,-.128,.027)
-		var knuckle:=root+Vector3(.023*x,-length*.53,.038)
-		var tip:=knuckle+Vector3(.013*x,-length*.42,.067)
-		strip(wrist,"ash",[root+Vector3(0,.043,0),root,knuckle,tip],[.019,.021,.014,.011],.79)
-		strip(wrist,"talon",[tip-(tip-knuckle)*.12,tip,tip+Vector3(.004*x,-.022,.052),tip+Vector3(-.003*x,-.011,.092)],[.011,.014,.008,.0003])
-	var thigh=w.group(stalker,Vector3(.119*s,1.041,0))
 	legs.append(thigh)
-	strip(thigh,"hide",[Vector3(0,.068,0),Vector3(.012*s,-.07,0),Vector3(.033*s,-.207,.034),Vector3(.05*s,-.401,.048),Vector3(.052*s,-.51,.046)],[.068,.111,.106,.066,.059],1.18,13)
-	strip(thigh,"sinew",[Vector3(.021*s,-.055,.009),Vector3(.076*s,-.2,.094),Vector3(.068*s,-.347,.099),Vector3(.058*s,-.48,.078)],[.007,.06,.035,.005])
-	var knee=w.group(thigh,Vector3(.052*s,-.504,.046))
 	knees.append(knee)
-	strip(knee,"hide",[Vector3(0,.05,.01),Vector3(.009*s,-.005,0),Vector3(.016*s,-.153,-.046),Vector3(.014*s,-.288,-.082),Vector3(-.014*s,-.46,-.123),Vector3(-.019*s,-.497,-.097)],[.028,.069,.086,.049,.038,.057],1.05,12)
-	strip(knee,"ash",[Vector3(0,.021,.064),Vector3(0,-.041,.063),Vector3(.01*s,-.212,.019),Vector3(-.011*s,-.448,-.084)],[.032,.039,.018,.009])
-	for toe in 4:
-		var x:float=.027*(toe-1.6)
-		strip(knee,"talon",[Vector3(x,-.521,.057),Vector3(x*1.34,-.517,.132),Vector3(x*1.55,-.532,.185-.011*toe)],[.018,.015,.001])
-	strip(knee,"hide",[Vector3(-.019*s,-.49,-.164),Vector3(-.019*s,-.49,-.083),Vector3(-.013*s,-.512,.035),Vector3(-.004*s,-.526,.154)],[.027,.058,.068,.011],.57,12)
+	heels.append(heel)
+	for j in 4:
+		var x:float=.135+.032*j
+		var toe:=Vector3(s*(x+.005*(j-2)-.182),-.097,.262-.016*j)
+		strip(heel,"talon",[toe-Vector3.BACK*.024,toe,toe+Vector3(.004*s,-.007,.036),toe+Vector3(.009*s,-.018,.046)],[.012,.017,.007,.0004],.64)
+		var u:float=(j-1.42)*.031
+		var length:float=[.205,.257,.227,.162][j]
+		var tip:=Vector3(s*(.505+.038*j+u-.547),-.122-length,.145)
+		_claw(wrist,tip,s,.095-.009*j)
+	_claw(wrist,Vector3(-.126*s,-.172,.124),s,.052)
+	# Broken manacle with five interlocking, swinging links.
+	if s<0:
+		for i in 3:
+			var p:=Vector3(-.034,.137-.034*i,.125+.01*i)
+			strip(elbow,"rust" if i!=1 else "rubber",[p+Vector3(0,-.507,-.011),p+Vector3(0,-.516,-.007),p+Vector3(0,-.54,-.003),p+Vector3(0,-.546,0)],[.054,.061,.061,.054],1.,20)
+		var pivot:=elbow
+		for i in 5:
+			pivot=w.group(pivot,Vector3(-.092,-.414,.122) if i==0 else Vector3(0,-.064,0))
+			chains.append(pivot)
+			var points:=[]
+			var radii:=[]
+			for j in 15:
+				var a:=TAU*j/14.
+				points.append(Vector3(.021*cos(a),-.036+.039*sin(a),0))
+				radii.append(.0055)
+			strip(pivot,"rust",points,radii,1.,7)
+
+func _claw(node:Node3D,p:Vector3,side:float,length:float):
+	var bend:=Vector3(.008*side,.019,length*.62)
+	strip(node,"talon",[p+Vector3(0,-.003,-.029),p,p+bend*.55-Vector3.UP*.009,p+bend,p+Vector3(-.006*side,.068,length)],[.007,.013,.012,.008,.00023],.78,10)
+
+# Tattered remains of a patient restraint. Layers use their own pivot
+# so the trailing ends lag behind the pelvis when the creature turns.
+func _restraint():
+	var hip:Node3D=w.group(stalker,Vector3(0,1.005,-.015))
+	wrappings=hip
+	for j in 6:
+		var y:=.153-.037*j
+		var r:=.135+.015*j
+		var p:=Vector3(0,y,-.021)
+		var dy:=Vector3(0,.026,0)
+		strip(hip,"wrapping",[p+dy,p,p-dy],[r-.009,r+.007,r+.012],.81,31)
+	for i in 25:
+		var a:=i*TAU/25.
+		var dir:=Vector3(sin(a),0,cos(a))
+		var across:=Vector3(cos(a),0,-sin(a))
+		var fall:=.165+.086*sin(i*7.7)+.094*cos(i*.717)
+		var base:=Vector3(dir.x*.209,-.006,.17*dir.z-.014)
+		var middle:=base+dir*.031-Vector3.UP*.096
+		var tip:=base+dir*.076+across*.023-Vector3.UP*fall
+		strip(hip,"wrapping",[base+Vector3.UP*.095-dir*.034,base,middle,tip],[.047,.063,.045,.009],.213,8)
+		if i%2==0:
+			strip(hip,"wrapping",[middle,tip,tip-Vector3.UP*.043],[.006,.004,.0003],.53,6)
+	strip(hip,"rubber",[Vector3(0,.095,-.021),Vector3(0,.078,-.021),Vector3(0,.04,-.021),Vector3(0,.026,-.021)],[.18,.187,.198,.192],.87,29)
+	for i in 3:
+		part(hip,"rust",Vector3(.049,.061,.145),Vector3(.097-i*.017,.068-i*.018,.006+i*.007),Vector3(0,.22,.025),"b")
+	for i in 8:
+		var a:float=-1.52+i*.19
+		var x:=Vector3(.198*sin(a),.067,.169*cos(a)-.02)
+		strip(hip,"rust",[x-Vector3.UP*.013,x,x+Vector3.UP*.013],[.003,.009,.002])
+	# Stitches track the high, angled seam along the left upper arm.
+	for i in 9:
+		var v:=i/8.
+		var p:=Vector3(-.052-v*.102,-v*.3,.095-.016*v)
+		var span:=Vector3(.023,-.01,0.)
+		strip(arms[0],"steel",[p-span-Vector3.BACK*.024,p-span,p+span,p+span-Vector3.BACK*.023],[.0014,.002,.0017,.0014],1.,6)
 
 func _skull():
-	head=w.group(spine,Vector3(0,.841,.14))
-	var face:=MeshInstance3D.new()
-	var skull:=SphereMesh.new()
-	skull.rings=105
-	skull.radial_segments=156
-	skull.radius=.153
-	skull.height=.415
-	face.mesh=skull
-	face.material_override=flesh
-	head.add_child(face)
-	part(head,"locks",Vector3(0,.075,-.056),Vector3(.289,.273,.197))
-	part(head,"pit",Vector3(0,-.109,.021),Vector3(.158,.157,.052))
-	jaw=w.group(head)
+	# A second, dark arch sits behind the teeth. The aperture and the
+	# sockets themselves are holes carved into the skinned mesh.
+	strip(head,"pit",[Vector3(0,-.024,.059),Vector3(0,-.067,.053),Vector3(0,-.135,.038),Vector3(0,-.204,.023)],[.018,.082,.078,.024],.68,27)
+	strip(jaw,"gum",[Vector3(0,-.165,.046),Vector3(0,-.124,.069),Vector3(.003,-.127,.084),Vector3(.009,-.135,.098)],[.014,.033,.031,.003],.32,16)
 	for s in [-1,1]:
-		# Two lids, a deeply inset socket and a pale, reflective pinprick.
-		part(head,"orbit",Vector3(s*.056,.037,.119),Vector3(.078,.039,.037),Vector3(0,0,s*.14))
-		var eye:Node3D=w.group(head,Vector3(s*.056,.031,.138))
+		var eye:Node3D=w.group(head,Vector3(s*.059,.042+.002*s,.125))
 		pupils.append(eye)
-		part(eye,"orbit",Vector3.ZERO,Vector3(.028,.021,.008))
-		part(eye,"pit",Vector3(0,0,.005),Vector3(.014,.014,.004))
-		part(eye,"eye",Vector3(0,0,.007),Vector3(.007,.009,.003))
+		# Flattened, convex cornea that disappears behind its almond-shaped lids.
+		var profile:=[]
+		var radii:=[]
+		for j in 17:
+			var u:float=(j-8)/8.
+			profile.append(Vector3(s*u*.038,.006*u,-.011*u-.004*u*u))
+			radii.append(.001+.0186*pow(1.-u*u,.68))
+		strip(eye,"iris",profile,radii,.87,22)
 		for y in [-1,1]:
-			strip(head,"orbit",[Vector3(.014*s,.022,.145),Vector3(.039*s,.029+y*.017,.136),Vector3(.055*s,.033+y*.023,.133),Vector3(.069*s,.037+y*.021,.129),Vector3(.083*s,.042+y*.017,.115),Vector3(.098*s,.049,.097)],[.001,.007,.006,.003,.003,.001])
-		strip(head,"pit",[Vector3(.009*s,-.018,.17),Vector3(.014*s,-.016,.175),Vector3(.012*s,-.005,.175),Vector3(.011*s,.002,.171)],[.001,.006,.004,.001])
-		strip(head,"gum",[Vector3(.002*s,-.043,.152),Vector3(.028*s,-.046,.151),Vector3(.044*s,-.048,.14),Vector3(.059*s,-.065,.118),Vector3(.067*s,-.106,.094)],[.007,.008,.01,.006,.002])
-		strip(jaw,"gum",[Vector3(.001*s,-.159,.103),Vector3(.028*s,-.155,.101),Vector3(.048*s,-.141,.089),Vector3(.064*s,-.108,.081)],[.009,.008,.007,.003])
-		for j in 6:
-			var x:float=s*(.037+.004*j)
-			strip(head,"cord",[Vector3(x,-.05,.138-j*.003),Vector3(x*1.22,-.078,.124-j*.004),Vector3(x*1.2,-.13,.098-j*.005),Vector3(x*.91,-.153,.086)],[.003,.0012,.001,.005],.62,5)
+			var line:=[]
+			var sizes:=[]
+			for j in 15:
+				var u:float=(j-7)/7.
+				var a:=1.-u*u
+				line.append(Vector3(.038*u*s,.006*u+a*(.021*y+.0007),-.011*u+.002*a))
+				sizes.append(.001+.004*a)
+			strip(eye,"orbit",line,sizes,1.,9)
+		strip(head,"pit",[Vector3(.007*s,-.022,.172),Vector3(.012*s,-.019,.169),Vector3(.018*s,-.016,.168)],[.002,.004,.001],.63)
+		strip(head,"gum",[Vector3(0,-.043,.148),Vector3(.026*s,-.046,.142),Vector3(.043*s,-.055,.128),Vector3(.055*s,-.067,.106)],[.006,.007,.008,.003])
+		strip(jaw,"gum",[Vector3(0,-.143,.121),Vector3(.028*s,-.136,.116),Vector3(.046*s,-.122,.096),Vector3(.055*s,-.094,.083)],[.007,.008,.006,.003])
+		for j in 5:
+			var x:float=s*(.038+.004*j)
+			strip(head,"cord",[Vector3(x,-.049,.132-j*.004),Vector3(x*1.12,-.077,.121-j*.004),Vector3(x*1.18,-.116,.104-j*.005),Vector3(x*.89,-.141,.088)],[.0033,.0013,.0009,.004],.73,6)
 		for j in 2:
-			var x:float=s*(.022+.018*j+.005*s)
-			strip(head,"slick",[Vector3(x,-.052,.145),Vector3(x*1.2,-.084,.128),Vector3(x*1.28,-.109,.12),Vector3(x*1.14,-.138,.108),Vector3(x,-.156,.098)],[.0016,.00054,.00028,.00043,.0016],.86,5)
-		for j in 33:
-			var u:float=j/32.
-			var xt:float=(.086+.053*sin(u*PI)+.007*cos(j*4.12))*s
-			var start:=Vector3(xt*.68,.137+.028*u,.024-.063*u)
-			var mid:=Vector3(xt*1.17,.029-.123*u,.106-.125*u)
-			var end:=Vector3(xt*1.2,-.21-.224*u+.036*sin(j*4.),.049-.092*u)
-			strip(head,"locks",[start,start.lerp(mid,.51)+Vector3(.021*s,.037,.008),mid,mid.lerp(end,.48)+Vector3(.016*sin(j),.02,.018*cos(j)),end],[.005,.01,.006,.003,.0003],.53,5)
-		for j in 4:
-			var root:=Vector3(.117*s,j*.021,.014)
-			var tip:=Vector3((.183+j*.044)*s,.42-j*.105,-.051)
-			var tine:Node3D=w.group(head)
-			crown.append(tine)
-			strip(tine,"talon",[root,root.lerp(tip,.46)+Vector3(.04*s,.009,-.058),tip],[.022,.013,.0001])
-	for j in 15:
-		var x:float=(j-7)*.0077
-		var deep:=x*x*10.6
-		var fang:=.026 if j in [1,12] else .0
-		var length:=.016+fmod(j*.014,.015)+fang
-		var base:=Vector3(x,-.045-deep*.25,.154-deep)
-		var point:=base+Vector3(x*.108+.002*sin(j),-length,.005*cos(j*4.))
-		strip(head,"enamel",[base+Vector3(0,.006,-.003),base,base.lerp(point,.57)+Vector3(0,0,.003),point],[.002,.0049,.0038,.00034],1.22,7)
-		var lower:=Vector3(x,-.158+deep*.63,.108-deep*.66)
-		var end:=lower+Vector3(.003*sin(j*5.),length*.93,.009)
-		strip(jaw,"enamel",[lower-Vector3(0,.004,.004),lower,lower.lerp(end,.62),end],[.002,.0045,.0029,.00021],1.33,7)
-	for j in 24:
-		var k:=j/23.*PI
-		var root:=Vector3(.119*cos(k),.127,-.078*sin(k))
-		var delta:=Vector3(.035*cos(k),-.4-.28*absf(sin(j*11.)),-.136)
-		strip(head,"locks",[root,root+Vector3(.035*cos(k),-.11,-.106),root+delta*.64+Vector3(0,.04,-.087),root+delta],[.017,.026,.016,.001],.67,6)
+			var x:float=s*(.024+.017*j+.006*s)
+			strip(head,"slick",[Vector3(x,-.049,.138),Vector3(x*1.2,-.073,.117),Vector3(x*1.29,-.107,.11),Vector3(x,-.139,.102)],[.0016,.00051,.00029,.0016],.77,6)
+		_locks(s)
+	_teeth()
+	# Oxidised staples on the left side of the scalp.
+	for i in 8:
+		var y:=.071+i*.01
+		var x:=-.034+.015*sin(y*25.)-.19*y
+		var z:float=[.14,.144,.142,.137,.133,.131,.126,.118][i]
+		var at:=Vector3(x,y,z)
+		var bar:=Vector3(.006,.002+sin(i*13.)*.002,.002)
+		strip(head,"steel",[at-bar-Vector3.BACK*.008,at-bar+Vector3.BACK*.003,at+Vector3.BACK*.004,at+bar+Vector3.BACK*.003,at+bar-Vector3.BACK*.008],[.0007,.001,.0011,.001,.0008],1.,7)
+
+func _teeth():
+	for row in 2:
+		var parent:=jaw if row==1 else head
+		for j in 16:
+			var phase:=sin(j*3.64+row*2.39)
+			var x:float=(j-7.5)*.00685
+			var deep:=x*x*10.8
+			var high:=row==0
+			var root:=Vector3(x,-.043-.63*deep,.146-deep*1.24) if high else Vector3(x,-.143+.81*deep,.117-deep*.88)
+			var n:=1. if high else -1.
+			var fang:bool=j in [2,13] if high else j in [3,14]
+			var length:=.016+.005*phase+(.018 if fang else 0.)
+			var tip:=root+Vector3(-x*.066+.0014*phase,-length*n,.002+.003*phase)
+			var sharp:=.00028 if fang else .0012+.00065*cos(7.*j)
+			strip(parent,"enamel",[root+Vector3(0,.006*n,-.004),root,root.lerp(tip,.47)+Vector3.BACK*.002,tip,tip+Vector3(0,-.0013*n,-.001)],[.0017,.00386,.00324,sharp,.00021],1.28,10)
+			if not j in [1,5,11]:
+				root.z-=.013
+				strip(parent,"enamel",[root,root+Vector3(0,-.008*n,0),tip+Vector3(.002,-.006*n,-.014)],[.002,.003,.0001],.97,7)
+
+func _locks(s:int):
+	# A ragged widow's peak with clumped strands swept away from one eye.
+	for i in 54:
+		var u:=float(i)/53.
+		var phi:=1.13+u*1.95
+		var p:=Vector3(.093*s*sin(phi),.173-.03*u,.092*cos(phi)-.006)
+		var brow:=Vector3(s*(.139+.011*sin(i)),.09-.048*u,.123*cos(phi)+.013)
+		var extreme:=Vector3(s*(.143+.017*sin(i*2.42)),.014-.083*u,brow.z+.017)
+		var end:=Vector3(s*(.133+.039*cos(i*5.31)),-.26-.22*absf(sin(i*3.72)),.012-.194*u+.024*sin(i))
+		var w:=.0026+.0047*absf(cos(i*11.74))
+		strip(head,"locks",[p,p.lerp(brow,.45)+Vector3(.011*s,.021,.015),brow,extreme,extreme.lerp(end,.53)+Vector3(.027*s,.01,-.011),end],[w,w*1.44,w,w*1.2,w*.68,.0002],.54,6)
+	for i in 43:
+		var f:=float(i)/42.
+		var p:=Vector3(s*(.012+.075*f),.166-.04*f,.019)
+		var crest:=Vector3(s*(.039+.081*f+.013*sin(i)),.167-.033*f+.012*sin(7.7*i),.048+.036*cos(i*4.7))
+		var temple:=Vector3(.129*s,.111-.05*f,.082-.061*f)
+		var loose:=Vector3(s*(.11+.058*f),-.127+.172*sin(i),.123-.109*f)
+		var curve:=[]
+		var radii:=[]
+		for j in 17:
+			var u:=j/16.
+			var root:=p.lerp(crest,smoothstep(0.,.26,u))
+			var bend:=root.lerp(temple,smoothstep(.21,.62,u))
+			var v:=bend.lerp(loose,smoothstep(.54,1.,u))
+			v+=Vector3(.01*s*sin(u*PI),.008*sin(u*TAU+i*.51),.019*sin(u*PI+.2*i*u))
+			curve.append(v)
+			radii.append(.00009+.0034*(1.-u*u))
+		strip(head,"locks",curve,radii,.48,5)
+	for i in 25:
+		var a:=i*.06
+		var b:=Vector3(.12*s*sin(a),.128,-.123*cos(a))
+		var mid:=Vector3(.147*s*sin(a),.019,-.176*cos(a))
+		var end:=mid-Vector3(.018*s,.34+.21*absf(sin(i*3.47)),.036)
+		strip(head,"locks",[b*.74+Vector3.UP*.071,b,mid,mid.lerp(end,.53)+Vector3(.017*s,.021,-.029),end],[.006,.011,.014,.009,.0001],.6,6)
+	for j in 3:
+		var root:=Vector3(.108*s,j*.021,.014)
+		var tip:=Vector3((.162+j*.046)*s,.298-j*.084,-.074)
+		var tine:Node3D=w.group(head)
+		crown.append(tine)
+		strip(tine,"talon",[root,root.lerp(tip,.34)+Vector3(.047*s,.012,-.041),root.lerp(tip,.68)+Vector3(.031*s,.034,-.061),tip],[.017,.014,.008,.00018])
 
 func pose(t:float,dt:float,pos:Vector3,target:Vector3,pace:float,frozen:bool,deck:int,kill:float):
 	stalker.position=pos
@@ -256,44 +369,62 @@ func pose(t:float,dt:float,pos:Vector3,target:Vector3,pace:float,frozen:bool,dec
 	shift=lerpf(shift,pace,1.-exp(-dt*13.))
 	var lunge:=smoothstep(.21,.89,kill)
 	var stride_weight:=clampf(shift*.32,0.,1.)*(1.-lunge)
-	timewalk=fmod(timewalk+dt*clampf(3.2+shift*1.92,0.,16.8),TAU)
+	timewalk=fmod(timewalk+dt*clampf(2.4+shift*2.08,0.,16.8),TAU)
 	var stride:=sin(timewalk)
 	var plant:=cos(timewalk)
 	var sway:=sin(t*2.7)
 	var breath:=sin(t*3.1)+.26*sin(t*7.)
-	# Sporadic double twitch, then an unnaturally still stare.
-	var jolt:=sin(t*57.)*pow(maxf(0.,cos(t*2.36)),29.)
+	# A double tic travels down the neck. During the charge the eyes lock
+	# onto the camera before the jaw opens and the shoulders surge ahead.
+	var twitch:=pow(maxf(0.,cos(t*2.36)),29.)
+	var jolt:=sin(t*57.)*twitch
+	var tilt:=smoothstep(.67,.89,sin(t*1.52+.22*sway))
 	convulsion=lerpf(convulsion,1. if frozen else 0.,1.-exp(-dt*10.))
-	var bow:=.086+.24*stride_weight+.47*convulsion*(1.-lunge)
-	spine.rotation=Vector3(bow+.023*breath,.195*stride*stride_weight+.034*sway,.083*plant*stride_weight+.027*breath)
-	spine.position.y=1.023+(.067*stride*stride-.036)*stride_weight+.012*breath
-	spine.position.x=.033*plant*stride_weight
-	head.rotation=Vector3(-bow-.081+.057*sway,-spine.rotation.y+.05*sin(t*1.72)+.24*jolt,.086+.162*sin(t*2.)+.43*jolt)
-	head.rotation.z+=lunge*.147*sin(t*16.)
+	var bow:=.108+.294*stride_weight+.46*convulsion*(1.-lunge)
+	var hip:=1.001+(.056*stride*stride-.069)*stride_weight+.008*breath
+	wrappings.position=Vector3(.017*plant*stride_weight,hip+.002,-.015)
+	wrappings.rotation=Vector3(.031*breath,.076*stride*stride_weight,-.049*plant*stride_weight)
+	spine.rotation=Vector3(bow+.017*breath,.16*stride*stride_weight+.021*sway,.083*plant*stride_weight+.024*breath)
+	spine.position=Vector3(.034*plant*stride_weight,hip+.007,0.)
+	neck.rotation=Vector3(-.25*bow-.032*breath,.043*jolt,.034*sway-.17*tilt)
+	head.rotation=Vector3(-.75*bow-.043+.051*sway,-spine.rotation.y+.04*sin(t*1.72)+.19*jolt,.094+.102*sin(t*2.)+.39*jolt)
+	head.rotation.z+=lunge*.116*sin(t*16.)-.08*tilt
 	head.rotation.y*=1.-.77*lunge
-	var gape:=clampf(.17+.088*breath+.17*stride_weight+.73*lunge+.114*jolt,0.,1.)
-	flesh.set_shader_parameter("gape",gape)
+	var gape:=clampf(.043+.054*breath+.21*stride_weight+.89*lunge+.105*jolt,0.,1.)
 	marrow.set_shader_parameter("gape",gape)
 	glisten.set_shader_parameter("gape",gape)
-	jaw.position.y=-gape*.048
-	jaw.position.z=-gape*.009
+	iris.set_shader_parameter("glance",Vector2(.0018*jolt-.008*head.rotation.y,-.004+.001*tilt))
+	jaw.position=Vector3(.0019*jolt,-gape*.048,-gape*.009)
 	for i in 2:
 		var side:float=-1. if i==0 else 1.
-		var step:=side*stride
 		var lift:=side*plant
-		var drive:=step*stride_weight
-		var curl:=maxf(0.,-lift)*stride_weight
-		legs[i].position.y=1.041+.029*stride_weight*(stride*stride-.48)
-		legs[i].rotation=Vector3(drive*.83-.29*stride_weight,side*.057,side*(.064+.052*curl))
-		knees[i].rotation.x=.075+1.17*curl+.15*maxf(0.,drive)
-		arms[i].rotation.z=side*(.093+sin(t*1.4)*.068+lunge*.37+.137*stride_weight)
-		arms[i].rotation.x=-drive*.94-lunge*1.24-.19*stride_weight+.08*breath
-		elbows[i].rotation.x=-.48-.171*sin(t*3.3+i)-lunge*.41-.67*maxf(0.,drive)
-		wrists[i].rotation=Vector3(.268-.31*lift*stride_weight-lunge*.51,side*(.35+.19*sway),side*.073*jolt)
-		pupils[i].position.x=side*.056+.0018*jolt-.003*head.rotation.y
+		var drive:=side*stride*stride_weight
+		var curl:=maxf(0.,lift)*stride_weight
+		_plant_foot(i,side,hip,drive,curl)
+		arms[i].rotation.z=side*(.018+sin(t*1.4)*.042+lunge*.37+.119*stride_weight)
+		arms[i].rotation.x=drive*.83-lunge*1.24-.15*stride_weight+.06*breath+.082*side*sway
+		elbows[i].rotation.x=-.28-.094*side-.11*sin(t*3.3+i)-lunge*.41-.83*maxf(0.,-drive)
+		wrists[i].rotation=Vector3(.19-.34*lift*stride_weight-lunge*.51,side*(.27+.25*sway),side*.16*jolt)
+	for i in chains.size():
+		var loose:=.08*sin(t*5.-.33*i)+.1*stride_weight*cos(timewalk-i*.42)
+		chains[i].rotation=Vector3(.21+loose,PI*.5 if i%2 else .0,.057+loose)
 	for bar in crown:bar.visible=deck%2==1
 	aura.light_energy=1.12+sin(t*4.1)*.39+lunge*3.37
-	cold_glint.light_energy=.008+.006*lunge
+	cold_glint.light_energy=.019+.011*lunge
+	var local:=stalker.global_transform.affine_inverse()
+	for i in bones.size():rig.set_bone_pose(i,local*bones[i].global_transform)
+
+func _plant_foot(i:int,s:float,hip:float,drive:float,curl:float):
+	# Two-link leg lengths and neutral bends taken from the sculpt. Ankle
+	# height controls toe-off, independent of the rotation of the spine.
+	var z:=-.084+.329*drive
+	var drop:=hip-.126-.241*curl*curl
+	var bend:=acos(clampf((z*z+drop*drop-.454*.454-.464*.464)/(2.*.454*.464),-.99,.996))
+	var angle:=atan2(-z,drop)-atan2(.464*sin(bend),.454+.464*cos(bend))+.202
+	legs[i].position.y=hip
+	legs[i].rotation=Vector3(angle,s*.054,s*(.017+.054*curl))
+	knees[i].rotation.x=bend-.589
+	heels[i].rotation.x=-angle-knees[i].rotation.x+.63*curl
 
 func reach(hand:int):
 	action=hand

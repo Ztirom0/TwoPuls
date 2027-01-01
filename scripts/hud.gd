@@ -50,7 +50,7 @@ func txt(x,y,text,font_size:=18,color:=PAPER,bold:=false,align:=0):
 	var font=BOLD if bold else MONO
 	var len_px:float=font.get_string_size(str(text),HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
 	var start:=Vector2(roundf(x-align*.5*len_px),roundf(y))
-	draw_string(font,start+Vector2(0,2),str(text),HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,Color(0,0,0,.46))
+	draw_string(font,start+Vector2(0,2),str(text),HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,Color(0,0,0,.46*color.a))
 	draw_string(font,start,str(text),HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,color)
 
 func heartbeat(x,y,w,c:Color,amp:=16.):
@@ -171,6 +171,7 @@ func _menu():
 		"lobby":
 			txt(x,244,"01   KÖRPER     "+("DU" if g.net.hosting else g.net.peer_name.left(19)),21,PAPER)
 			txt(x,288,"02   BLICK      "+("DU" if not g.net.hosting else (g.net.peer_name.left(19) if g.net.connected else "WARTET …")),21,ICE)
+			txt(x,322,"Nach jeder Station tauscht ihr die Rollen.",16,MUTE)
 			txt(x,355,"LOBBY-ID    "+(str(g.net.lobby) if g.net.lobby else "…"),18,ORANGE)
 			txt(x,386,g.net.message.left(55),16,MUTE)
 			if not g.net.hosting: txt(x,425,"CHECKPOINTS   "+("AN" if g.checkpoints else "AUS"),16,GREEN)
@@ -184,7 +185,7 @@ func _menu():
 			txt(x+16,317,g.code+("_" if fmod(g.t,1.0)<.6 else ""),26,PAPER)
 			top=380
 		"local":
-			txt(x,239,"Wählt eure Geräte vor dem Start.",18,MUTE)
+			txt(x,239,"Laufen und Blick wechseln nach jeder Station.",18,MUTE)
 			top=272
 			width=497
 			gap=54
@@ -215,6 +216,7 @@ func _menu():
 			txt(x,505,"BEIDE  /  MAUSTASTEN",28,ORANGE,true)
 			txt(x,543,"Gleiche Taste, gleiches Ziel.",17,PAPER)
 			txt(x,575,"Bis zur Antwort zählt die letzte Maustaste.",17,PAPER)
+			txt(x,615,"Nach jeder Station tauscht ihr die Rollen.",16,ICE)
 			txt(760,252,"AUF DER FLUCHT",31,PAPER,true)
 			txt(760,309,"LEERTASTE   Gemeinsam springen",18,ICE)
 			txt(760,351,"SHIFT       Beide zum Rutschen halten",18,ORANGE)
@@ -226,12 +228,13 @@ func _menu():
 		"pause":
 			txt(x,249,g.level_title(),21,ORANGE)
 			txt(x,296,g.LEVELS[g.difficulty],17,MUTE)
+			txt(x,338,g.role_line(),22,PAPER,true)
 			top=373
 			txt(733,260,"CHECKPOINTS   "+("AN" if g.checkpoints else "AUS"),22,GREEN if g.checkpoints else ORANGE)
 			txt(733,314,g.lesson_key(1)+"   /   SPRINGEN",18,PAPER)
 			txt(733,356,g.lesson_key(2)+"   /   RUTSCHEN UND KRIECHEN",18,PAPER)
 			txt(733,421,"RECHTS   Tor öffnen oder Waffe nehmen",18,ICE)
-			txt(733,523,("ALT" if g.mode=="local" and g.layout=="shared" else "STRG / L3")+"   /   SPRINT",18,ICE)
+			txt(733,523,g.sprint_key()+"   /   SPRINT",18,ICE)
 			txt(733,470,"LINKS   Notfackel nehmen",17,MUTE)
 		"dead","won":
 			txt(x,245,g.level_title(),22,ORANGE)
@@ -253,7 +256,7 @@ func _menu():
 	line(x,737,637,737,Color(.7,.82,.83,.21))
 	draw_circle(Vector2(x+5,766),4,GREEN if g.net.available else ORANGE)
 	txt(x+21,772,"STEAM VERBUNDEN" if g.net.available else "STEAM OFFLINE",14,MUTE)
-	txt(637,772,"BUILD  0.7    /    WINDOWS",14,MUTE,false,2)
+	txt(637,772,"BUILD  0.8    /    WINDOWS",14,MUTE,false,2)
 
 func _timing(x:int,y:int):
 	txt(x,y,g.LEVELS[g.difficulty],32,ORANGE,true)
@@ -285,6 +288,15 @@ func _play():
 	if g.health<=0 or g.scare>0 or g.start_fade>.06 or g.curtain>.35:return
 	var focus:int=g._focus()
 	var intro:bool=g.deck==0 and not g.active
+	var elapsed:float=g.age-(2.4 if g.deck==0 else .0)
+	if elapsed<3.65:
+		var alpha:=smoothstep(.0,.28,elapsed)*(1.-smoothstep(2.84,3.65,elapsed))
+		var label:String=g.role_line()
+		var width:float=maxf(BOLD.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x,MONO.get_string_size(g.level_title(),HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)+38.
+		rect(1394-width,40,width,73,Color(.005,.012,.014,.74*alpha))
+		rect(1391,40,3,73,Color(ORANGE if g.runner==0 else ICE,alpha))
+		txt(1375,64,g.level_title(),14,Color(ICE,alpha),false,2)
+		txt(1375,94,label,22,Color(PAPER,alpha),true,2)
 	if not intro or g.vitality<100:
 		var tint:Color=ORANGE if g.vitality<=35 else Color(.82,.89,.83,.76)
 		heartbeat(43,750,31,tint,7.)

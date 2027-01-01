@@ -9,12 +9,13 @@ const Link=preload("res://scripts/link.gd")
 const Overlay=preload("res://scripts/hud.gd")
 const Actors=preload("res://scripts/actors.gd")
 const Consensus=preload("res://scripts/consensus.gd")
-const ROOMS:={1:preload("res://scripts/intake.gd"),5:preload("res://scripts/manhunt.gd"),6:preload("res://scripts/darkroom.gd"),7:preload("res://scripts/pumpworks.gd")}
+const ROOMS:={1:preload("res://scripts/intake.gd"),5:preload("res://scripts/manhunt.gd"),6:preload("res://scripts/darkroom.gd"),7:preload("res://scripts/pumpworks.gd"),8:preload("res://scripts/cold_room.gd")}
 var room:=false
 var expedition:=false
-var packet_size:=51
+var packet_size:=BASE_PACKET
 var next_scare:=0.
 const SOUNDS={
+	"icecrack":preload("res://assets/foley/icecrack.wav"),"rack":preload("res://assets/foley/rack.wav"),
 	"oar":preload("res://assets/foley/oar.wav"),"wake":preload("res://assets/foley/wake.wav"),"hull":preload("res://assets/foley/hull.wav"),
 	"snarl":preload("res://assets/foley/snarl.wav"),"phone":preload("res://assets/foley/phone.wav"),
 	"timber":preload("res://assets/foley/timber.wav"),
@@ -60,6 +61,11 @@ var ambient:=AudioStreamPlayer.new()
 var score:=preload("res://scripts/score.gd").new()
 var screen:="main"
 var mode:=""
+# Player numbers always own their own hands. Only locomotion and view rotate.
+var runner:=0
+var move_timeout:=0.
+var desired_look:=Vector2.ZERO
+const BASE_PACKET:=53
 var layout:="shared"
 var code:=""
 var keyboards:=[]
@@ -219,7 +225,7 @@ func _build(index:int,menu:=false):
 		world.free()
 	deck=index
 	room=not menu and ROOMS.has(deck)
-	expedition=deck>=8
+	expedition=deck>=9
 	world=ROOMS[deck].new() if room else (Expedition.new() if expedition else (Forest.new() if deck==0 else Factory.new()))
 	world.deck=deck
 	add_child(world)
@@ -232,7 +238,8 @@ func _build(index:int,menu:=false):
 	ambient.stream=SOUNDS.forest if deck==0 else SOUNDS.tunnel
 	ambient.volume_db=-9 if deck==0 else -14
 	ambient.pitch_scale=[1.,.86,1.14,.67,.91][deck] if deck<5 else .92
-	if deck==7:
+	if deck==8:ambient.volume_db=-20.
+	elif deck==7:
 		ambient.stream=SOUNDS.flood
 		ambient.volume_db=-7.
 	elif expedition:
@@ -281,7 +288,7 @@ func _boot(gain:=0.):
 	if deck==7:return
 	var surface:="floor"
 	if deck==0:surface="grate" if -pos.z>=-57 and -pos.z<=-45 else "loam"
-	elif deck==5:surface="grate"
+	elif deck==5 or (deck==8 and pos.z< -115.):surface="grate"
 	elif expedition:
 		if world.kind==Trip.BRIDGE:surface="grate"
 		elif world.kind==Trip.YARD:surface="loam"
@@ -425,6 +432,9 @@ func _launch(index:int,spawn:=0.):
 
 func _start(index:int,spawn:float):
 	if deck!=index or (not room and ROOMS.has(index)):_build(index)
+	runner=Trip.ORDER.find(index)%2
+	move_timeout=0.
+	sync_time=0.
 	checkpoint_m=spawn
 	flare=false
 	boss_fade=0.
@@ -503,11 +513,12 @@ func _start(index:int,spawn:float):
 		if expedition:world.begin(self,spawn)
 	desired_pos=pos
 	desired_monster=monster
-	packet_size=51+world.state().size() if room else (65 if expedition else (58 if deck==0 else 51))
+	desired_look=Vector2(yaw,pitch)
+	packet_size=BASE_PACKET+(world.state().size() if room else (14 if expedition else (7 if deck==0 else 0)))
 	story_time=0.
 	if spawn<=0 and expedition and deck<12:
-		var hints:PackedStringArray=["","","","L   Visier wischen","Grünes Licht   ·   Luft","W / S   Fahrt     L / R   Weiche","L   Flasche werfen"]
-		story_line=hints[deck-5]
+		var hints:PackedStringArray=["Grünes Licht   ·   Luft","W / S   Fahrt     L / R   Weiche","L   Flasche werfen"]
+		story_line=hints[deck-9]
 		if story_line!="":story_time=4.6
 	_change("play")
 	if deck==0:sound("breath",-13,.87)
@@ -583,19 +594,18 @@ func _input(e:InputEvent):
 		if codepoint==KEY_SHIFT:_hold(user,e.pressed)
 		if shared and codepoint==KEY_ENTER and e.pressed:_press(1,3)
 		if shared and codepoint==KEY_CTRL:_hold(1,e.pressed)
-	if e is InputEventJoypadButton and (mode=="host" or (mode=="local" and layout in ["pad","pads"])):
-		var idx:=0 if mode=="host" else pads.find(e.device)
-		if idx==0 or (idx==1 and layout=="pads"):
+	if e is InputEventJoypadButton and (mode!="local" or layout in ["pad","pads"]):
+		var idx:=pads.find(e.device) if mode=="local" else int(mode=="guest")
+		if idx==0 or (idx==1 and (mode=="guest" or layout=="pads")):
 			if e.button_index==JOY_BUTTON_A and e.pressed:_press(idx,3)
 			if e.button_index==JOY_BUTTON_X:_hold(idx,e.pressed)
-	# Online role 0 never rotates the camera. Role 1 has no movement inputs.
-	if e is InputEventMouseMotion and (mode=="guest" or (mode=="local" and layout!="pads")):
+	if e is InputEventMouseMotion and _mouse_looks():
 		_look(e.relative*.00225*preferences[0])
 	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
 		if mode=="local" and layout=="pads": return
 		_press(0 if mode=="host" else 1,1 if e.button_index==MOUSE_BUTTON_LEFT else 2)
-	if mode=="host" and joy and e.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
-		_press(0,1 if e.button_index==JOY_BUTTON_LEFT_SHOULDER else 2)
+	if mode!="local" and joy and e.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
+		_press(int(mode=="guest"),1 if e.button_index==JOY_BUTTON_LEFT_SHOULDER else 2)
 	if mode!="local": return
 	if key and layout=="shared" and e.physical_keycode in [KEY_Q,KEY_E]:
 		_press(0,1 if e.physical_keycode==KEY_Q else 2)
@@ -633,22 +643,68 @@ func _stick(device:int,x:int,y:int) -> Vector2:
 	var s:=Vector2(Input.get_joy_axis(device,x),Input.get_joy_axis(device,y))
 	return s.normalized()*clampf((s.length()-.18)/.82,0.,1.)
 
+func local_runner()->bool:
+	return (mode=="host" and runner==0) or (mode=="guest" and runner==1)
+
+func _mouse_looks()->bool:
+	if mode=="local":
+		if layout=="pads":return false
+		return layout=="twins" or runner==0
+	return not local_runner()
+
+func role_line()->String:
+	if mode!="local":
+		if local_runner():return "DU STEUERST" if deck in [7,10,13,18] else "DU LÄUFST"
+		return "DU SCHAUST"
+	var move:="STEUERN" if deck in [7,10,13,18] else "LAUFEN"
+	if layout=="pads":return "P%d  %s     ·     P%d  BLICK"%[runner+1,move,2-runner]
+	if layout=="pad":
+		return ("P1  "+move+"     ·     P2  MAUS") if runner==0 else ("P2  WASD     ·     P1  RECHTER STICK")
+	return "P1  WASD     ·     P2  BLICK" if runner==0 else "P2  PFEILE     ·     P1  BLICK MIT WASD"
+
+func sprint_key()->String:
+	if mode!="local":return "STRG / L3"
+	if layout=="pads" or (layout=="pad" and runner==0):return "L3"
+	if layout=="shared":return "ALT" if runner==0 else "ENDE / NUM 0"
+	return "STRG"
+
+func _axes(right:Key,left:Key,down:Key,up:Key)->Vector2:
+	return Vector2(float(Input.is_physical_key_pressed(right))-float(Input.is_physical_key_pressed(left)),float(Input.is_physical_key_pressed(down))-float(Input.is_physical_key_pressed(up))).limit_length()
+
 func _controls(dt:float):
-	if automated: return
-	if mode!="guest":
-		sprint_held=Input.is_key_pressed(KEY_ALT if mode=="local" and layout=="shared" else KEY_CTRL)
-		movement=Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))).limit_length()
-		if mode=="local" and layout in ["pad","pads"]:
-			movement=_stick(pads[0],JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y)
-			sprint_held=Input.is_joy_button_pressed(pads[0],JOY_BUTTON_LEFT_STICK)
-		elif mode=="host" and Input.get_connected_joypads().size()>0:
-			var stick:=_stick(Input.get_connected_joypads()[0],JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y)
-			if stick.length()>.12: movement=stick
-			sprint_held=sprint_held or Input.is_joy_button_pressed(Input.get_connected_joypads()[0],JOY_BUTTON_LEFT_STICK)
-	if mode=="local" and layout=="pads":
-		_look(_stick(pads[1],JOY_AXIS_RIGHT_X,JOY_AXIS_RIGHT_Y)*dt*2.7*preferences[0])
-	elif mode=="local" and layout=="twins":
-		_look(Vector2(float(Input.is_key_pressed(KEY_RIGHT))-float(Input.is_key_pressed(KEY_LEFT)),float(Input.is_key_pressed(KEY_DOWN))-float(Input.is_key_pressed(KEY_UP))).limit_length()*dt*2.34*preferences[0])
+	if automated:return
+	var local:=mode=="local"
+	var analog_look:=Vector2.ZERO
+	if local or local_runner():
+		movement=_axes(KEY_D,KEY_A,KEY_S,KEY_W)
+		sprint_held=Input.is_key_pressed(KEY_CTRL)
+		if local and layout in ["twins","shared"]:
+			if runner==1:
+				analog_look=movement
+				movement=_axes(KEY_RIGHT,KEY_LEFT,KEY_DOWN,KEY_UP)
+			elif layout=="twins":analog_look=_axes(KEY_RIGHT,KEY_LEFT,KEY_DOWN,KEY_UP)
+			if layout=="shared":
+				sprint_held=Input.is_key_pressed(KEY_ALT) if runner==0 else (Input.is_key_pressed(KEY_END) or Input.is_key_pressed(KEY_KP_0))
+		elif local and (layout=="pads" or (layout=="pad" and runner==0)):
+			movement=_stick(pads[runner],JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y)
+			sprint_held=Input.is_joy_button_pressed(pads[runner],JOY_BUTTON_LEFT_STICK)
+		elif not local and Input.get_connected_joypads().size()>0:
+			var pad:=Input.get_connected_joypads()[0]
+			var stick:=_stick(pad,JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y)
+			if stick.length()>.12:movement=stick
+			sprint_held=sprint_held or Input.is_joy_button_pressed(pad,JOY_BUTTON_LEFT_STICK)
+	if local and (layout=="pads" or (layout=="pad" and runner==1)):
+		analog_look=_stick(pads[1-runner],JOY_AXIS_RIGHT_X,JOY_AXIS_RIGHT_Y)
+	elif not local and not local_runner() and Input.get_connected_joypads().size()>0:
+		analog_look=_stick(Input.get_connected_joypads()[0],JOY_AXIS_RIGHT_X,JOY_AXIS_RIGHT_Y)
+	if analog_look!=Vector2.ZERO:_look(analog_look*dt*2.52*preferences[0])
+
+# A dropped stream of movement samples must never leave the body running.
+func _expire_movement(dt:float):
+	move_timeout=maxf(0.,move_timeout-dt)
+	if move_timeout<=0.:
+		movement=Vector2.ZERO
+		sprint_held=false
 
 func _pause(on:bool):
 	if mode=="guest":
@@ -702,6 +758,13 @@ func _press(id:int,hand:int):
 	if screen!="play" or not sent_ready or curtain>0 or health<=0:return
 	var target:=_focus()
 	if scare>0 or falling or health<=0:return
+	# Each rower operates one physical oar. A separate packet prevents a
+	# late stroke at the lock from being counted as a vote on the pull ring.
+	if deck==7 and target==10 and hand!=3:
+		if id not in [0,1] or hand!=id+1:return
+		if mode=="guest":net.send(["oar",round_id])
+		elif world.row(self,id) and mode=="host":_snapshot(true)
+		return
 	if hand==3:
 		if deck in [1,6,7] or (expedition and not world.can_jump()):return
 		if armed or not _unlocked(1) or jumps>0 or ducked or sliding or climb>0:return
@@ -926,6 +989,15 @@ func _event(id:int):
 			sound("wake",-3.5,1.16)
 		69:sound("click",-3.,.61,world.BELL if deck==7 else pos)
 		70:sound("knock",-3.5,.87,Vector3(18.,4.69,-104.36))
+		71:sound("icecrack",-5.,.87,pos+Vector3(1.,2.,-3.))
+		72:sound("rack",-3.,1.)
+		73:sound("breath",-9.,.66,pos+Vector3(.32,1.52,1.26))
+		74:
+			sound("icecrack",-2.,.69)
+			shake=.23
+		75:sound("breath",-13.,1.38)
+		76:sound("knock",-4.,1.23,Vector3(-2.9,4.68,-19.5))
+		77:sound("knock",-2.,.57,Vector3(0.,1.86,-129.))
 
 func _end(to:String):
 	if mode=="host":net.send(["end",round_id,["kill","dead","won"].find(to),elapsed,matches,clashes])
@@ -966,14 +1038,23 @@ func _packet(p:Array):
 		if p[0]=="ready":sent_ready=true
 		if p[0]=="pause" and p.size()==3 and screen in ["play","pause"]:_pause(bool(p[2]))
 		if screen!="play":return
-		if p[0]=="look" and p.size()==5 and p[2]>last_seq:
+		if runner==1 and sent_ready and p[0]=="move" and p.size()==6 and p[2]>last_seq:
+			last_seq=int(p[2])
+			movement=Vector2(clampf(p[3],-1.,1.),clampf(p[4],-1.,1.)).limit_length()
+			sprint_held=p[5]==1
+			move_timeout=.32
+		if runner==0 and p[0]=="look" and p.size()==5 and p[2]>last_seq:
 			last_seq=int(p[2])
 			yaw=wrapf(p[3],-PI,PI)
 			pitch=clampf(p[4],-1.34,1.34)
 		if p[0]=="hold" and p.size()==3:_hold(1,bool(p[2]))
+		if p[0]=="oar" and p.size()==2 and deck==7 and sent_ready and curtain<=0 and _focus()==10:
+			if world.row(self,1):_snapshot(true)
 		if p[0]=="press" and p.size()==5 and int(p[2]) in [1,2,3]:
-			yaw=wrapf(p[3],-PI,PI)
-			pitch=clampf(p[4],-1.34,1.34)
+			if deck==7 and _focus()==10:return
+			if runner==0:
+				yaw=wrapf(p[3],-PI,PI)
+				pitch=clampf(p[4],-1.34,1.34)
 			_press(1,int(p[2]))
 	elif mode=="guest":
 		match p[0]:
@@ -992,7 +1073,7 @@ func _packet(p:Array):
 
 func _snapshot(reliable:=false):
 	seq+=1
-	var packet:=["sync",round_id,seq,pos.x,pos.y,pos.z,monster.x,monster.y,monster.z,int(active),stun,steps,threat,elapsed,pact.state,pact.votes[0],pact.votes[1],pact.remaining,strider,walk_rate,age,eye_height,int(safe),powered,stamina,int(sprinting),curtain,int(armed),int(loaded),health,recoil,pump,kill_time,spacing,checkpoint_m,climb,int(ducked),int(flare),boss_fade,jumps,holds,int(sliding),lessons,tutorial,vitality,hurt,scare,int(falling),int(fall_death),moment,landing]
+	var packet:=["sync",round_id,seq,pos.x,pos.y,pos.z,monster.x,monster.y,monster.z,int(active),stun,steps,threat,elapsed,pact.state,pact.votes[0],pact.votes[1],pact.remaining,strider,walk_rate,age,eye_height,int(safe),powered,stamina,int(sprinting),curtain,int(armed),int(loaded),health,recoil,pump,kill_time,spacing,checkpoint_m,climb,int(ducked),int(flare),boss_fade,jumps,holds,int(sliding),lessons,tutorial,vitality,hurt,scare,int(falling),int(fall_death),moment,landing,yaw,pitch]
 	if deck==0:packet.append_array(world.hunt.state())
 	elif room or expedition:packet.append_array(world.state())
 	net.send(packet,reliable)
@@ -1044,11 +1125,12 @@ func _read_state(p:Array):
 	fall_death=bool(p[48])
 	moment=p[49]
 	landing=p[50]
+	if runner==1:desired_look=Vector2(wrapf(p[51],-PI,PI),clampf(p[52],-1.34,1.34))
 	if deck==0:
 		var old_phase:int=world.hunt.phase
-		world.hunt.read_state(p.slice(51))
+		world.hunt.read_state(p.slice(BASE_PACKET))
 		if old_phase!=world.hunt.phase:monster=desired_monster
-	elif room or expedition:world.read_state(p.slice(51))
+	elif room or expedition:world.read_state(p.slice(BASE_PACKET))
 
 func _tutorial():
 	if deck!=0:return
@@ -1351,8 +1433,12 @@ func _process(delta:float):
 	shake=maxf(0,shake-dt)
 	if screen=="play":
 		if health>0 and curtain<=0: _controls(dt)
+		if mode=="host" and runner==1:_expire_movement(dt)
 		if sent_ready and mode!="guest":_simulate(dt)
 		if mode=="guest":
+			if runner==1:
+				yaw=lerp_angle(yaw,desired_look.x,1.-exp(-dt*36))
+				pitch=lerpf(pitch,desired_look.y,1.-exp(-dt*36))
 			pos=pos.lerp(desired_pos,1.-exp(-dt*29))
 			monster=monster.lerp(desired_monster,1.-exp(-dt*24))
 			if deck==7:world.heading=lerp_angle(world.heading,world.desired_heading,1.-exp(-dt*29))
@@ -1363,7 +1449,8 @@ func _process(delta:float):
 				sync_time=1./40.
 				if mode=="guest":
 					seq+=1
-					net.send(["look",round_id,seq,yaw,pitch],false)
+					if runner==1:net.send(["move",round_id,seq,movement.x,movement.y,int(sprint_held)],false)
+					else:net.send(["look",round_id,seq,yaw,pitch],false)
 				else:_snapshot()
 		story_time-=dt
 		notice_time-=dt
@@ -1395,6 +1482,7 @@ func _process(delta:float):
 		if kill_time>1.47 and mode!="guest": _end("dead")
 	if AudioServer.get_driver_name()!="Dummy":
 		var chase:=screen=="play" and active and not safe and health>0 and curtain<=0.
+		if deck==8:chase=chase and world.pursuit
 		if expedition:chase=chase and world.pursuing(-pos.z)
 		var stress:=threat
 		if deck==0 and world.hunt.phase==world.hunt.CHARGING:stress=1.
@@ -1490,6 +1578,7 @@ func _render(dt:float):
 		world.flare_box.visible=not flare and powered==0.
 	world.blackout=.92 if killed or boss_fade>.1 or (powered>.01 and powered<.6) else 0.
 	if (room or expedition) and playing:world.display(self)
+	if deck==8:world.mix_audio(self,playing)
 	if chill>0:
 		lamp.light_energy*=.035 if chill>.34 else smoothstep(0.,.34,.34-chill)
 		world.blackout=maxf(world.blackout,.88)
@@ -1500,7 +1589,8 @@ func _render(dt:float):
 		world.env.fog_light_energy=.325+.67*bolt
 		if start_fade>0:lamp.light_energy*=1.-smoothstep(.0,1.27,start_fade)
 	world.animate(t,cam.position,urgency)
-	film.set_shader_parameter("frost",world.resource*.01 if expedition and world.kind==Trip.COLD and ingame else 0.)
+	var frost:float=world.resource*.01 if ingame and (deck==8 or (expedition and world.kind==Trip.COLD)) else 0.
+	film.set_shader_parameter("frost",frost)
 	film.set_shader_parameter("submerge",1. if expedition and world.kind==Trip.DIVE and eye_height<.71 and ingame else 0.)
 	film.set_shader_parameter("danger",urgency*.6+hurt+(.39 if killed else 0.))
 	film.set_shader_parameter("flash",flash*.55)

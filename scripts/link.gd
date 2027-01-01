@@ -6,7 +6,7 @@ extends Node
 signal changed
 signal received(packet: Array)
 signal dropped(reason: String)
-const VERSION := "dp-escape-07"
+const VERSION := "dp-escape-08"
 const CHANNEL := 18462
 const TIMEOUT := 14000
 var api

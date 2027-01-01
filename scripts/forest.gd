@@ -175,7 +175,7 @@ func _spray(grass:bool,fern:bool)->ArrayMesh:
 
 func limb(a:Vector3,b:Vector3,width:float,mat:String):
 	var delta:=b-a
-	batch("t",mat,(a+b)*.5,Vector3(width,delta.length()+.017,width),Basis(Quaternion(Vector3.UP,delta.normalized())).get_euler())
+	batch("sprig" if width<.25 and mat in ["bark","core","pine","birch"] else "t",mat,(a+b)*.5,Vector3(width,delta.length()+.017,width),Basis(Quaternion(Vector3.UP,delta.normalized())).get_euler())
 
 func _spruce()->ArrayMesh:
 	var st:=SurfaceTool.new()
@@ -208,12 +208,13 @@ func _vegetation():
 	units["tuft"]=_spray(true,false)
 	units["fern"]=_spray(false,true)
 	units["bough"]=_spruce()
-	var trunk:=CylinderMesh.new()
-	trunk.top_radius=.042
-	trunk.bottom_radius=.35
-	trunk.radial_segments=9
-	trunk.height=15.8
-	units["fir"]=trunk
+	for key in ["bole","slate","bark","sprig","track","tyre","cushion"]:
+		units[key]=Forged.mesh(key)
+	units["fir"]=units["bole"]
+	var shale:=ShaderMaterial.new()
+	shale.shader=preload("res://assets/faultstone.gdshader")
+	shale.set_shader_parameter("flecks",FIELD)
+	paint["rock"]=shale
 	for side in [-1,1]:
 		for i in 947:
 			var d:=rng.randf_range(-117,266)
@@ -228,7 +229,7 @@ func _vegetation():
 			var bark:="birch" if birch else "pine"
 			var skew:=Vector3(rng.randf_range(-.07,.07),rng.randf()*TAU,rng.randf_range(-.095,.095))
 			var up:=Basis.from_euler(skew)*Vector3.UP
-			batch("fir",bark,p+up*7.9*size_factor,Vector3(1,1,1)*size_factor,skew)
+			batch("bole",bark,p+up*7.9*size_factor,Vector3(1,1,1)*size_factor,skew)
 			if not birch:
 				batch("bough","needle",p,Vector3.ONE*size_factor,skew)
 			if absf(offset)<10:
@@ -252,7 +253,7 @@ func _vegetation():
 			if j%11==0:
 				# Keep the inside shoulder clear of knee-high decorative rocks.
 				var depth:=smoothstep(2.84,3.8,absf(off)-Pursuit.split(d))
-				batch("s","rock",p,Vector3(1.37,lerpf(.18,.96,depth),1.11)*s*.71,rot)
+				batch("slate","rock",p,Vector3(1.37,lerpf(.18,.96,depth),1.11)*s*.71,rot)
 			elif j%4==0:
 				batch("fern","foliage",p,Vector3.ONE*s,rot)
 			else:
@@ -260,7 +261,7 @@ func _vegetation():
 	for j in 2500:
 		var d:=rng.randf_range(-103.,265.)
 		var p:=trail(d,rng.randf_range(-1.64,1.64)+Pursuit.split(d)*(1. if j%2 else -1.))
-		batch("s","rock",p,Vector3(.14,.047,.09)*rng.randf_range(.24,1.47))
+		batch("slate","rock",p,Vector3(.14,.047,.09)*rng.randf_range(.24,1.47))
 
 
 func _landmarks():
@@ -276,11 +277,25 @@ func _landmarks():
 		box(Vector3(x*1.08,1.64,.42),Vector3(.055,.18,4.17),"red")
 		box(Vector3(x,1.64,2.61),Vector3(.17,.18,.05),"warm")
 		for z in [-1.57,1.61]:
-			pipe(Vector3(x,.48,z),.89,.32,"rubber",1)
+			batch("tyre","rubber",Vector3(x,.48,z),Vector3.ONE,Vector3(0,0,PI/2))
+			pipe(Vector3(x*1.169,.48,z),.374,.086,"dark",1)
+			pipe(Vector3(x*1.183,.48,z),.214,.099,"steel",1)
+			for i in 7:
+				var a:=i*TAU/7.
+				pipe(Vector3(x*1.222,.48+.139*sin(a),z+.139*cos(a)),.044,.049,"brass",1)
 			pipe(Vector3(x*1.15,.48,z),.5,.07,"steel",1)
 	box(Vector3(-.63,1.59,2.58),Vector3(1.09,1.69,.13),"steel")
 	box(Vector3(-.63,1.87,2.66),Vector3(.73,.58,.04),"dark")
-	box(Vector3(.29,1.01,1.53),Vector3(.68,.27,2.99),"cloth")
+	batch("cushion","cloth",Vector3(.29,1.01,1.53),Vector3(.68,.27,2.99))
+	batch("cushion","cloth",Vector3(.29,1.207,1.119),Vector3(.616,.231,.541))
+	for y in [1.01,1.44]:pipe(Vector3(.69,y,1.529),.041,2.16,"steel",2)
+	for j in 6:pipe(Vector3(.69,1.246,.51+j*.411),.034,.49,"steel")
+	for i in 4:
+		pipe(Vector3(.99,1.26,.04+i*.33),.299,.92,"red")
+		pipe(Vector3(.99,1.741,.04+i*.33),.155,.109,"steel")
+	for z in [.21,1.19,2.28]:
+		box(Vector3(0,2.39,z),Vector3(2.24,.088,.129),"steel")
+	pipe(Vector3(0,2.29,1.317),.069,1.41,"dim",2)
 	box(Vector3(.31,1.14,2.2),Vector3(.67,.087,.19),"rubber")
 	box(Vector3(0,2.67,.04),Vector3(1.88,.18,.36),"warm")
 	siren=light(Vector3(.72,2.95,.36),Color("ff341b"),8.,8.)
@@ -330,7 +345,11 @@ func _accident():
 	wreck_glow=light(Vector3(0,.92,.59),Color("ff3b16"),3.,5.)
 	wreck_glow.light_volumetric_fog_energy=2.2
 	root=Transform3D(Basis.from_euler(Vector3(.08,-.32,-.05)),trail(START+5.43,1.41))
-	box(Vector3(0,.17,0),Vector3(.62,.31,.48),"red")
+	batch("cushion","red",Vector3(0,.17,0),Vector3(.63,.39,.49))
+	for s in [-1,1]:
+		pipe(Vector3(.114*s,.369,0),.026,.093,"steel")
+		box(Vector3(.21*s,.31,.0),Vector3(.057,.099,.508),"rust")
+	pipe(Vector3(0,.415,0),.039,.247,"rubber",1)
 	box(Vector3(0,.33,0),Vector3(.64,.056,.5),"cloth")
 	for dim in [Vector3(.29,.076,.02),Vector3(.083,.24,.02)]:box(Vector3(0,.18,.25),dim,"wall")
 	for x in [-.21,.21]:box(Vector3(x,.26,.25),Vector3(.063,.11,.04),"brass")
@@ -346,8 +365,7 @@ func _accident():
 	for index in 27:
 		var d:=START+6.6+index*.47
 		root=Transform3D(Basis(Vector3.UP,sin(d*.52)*.64),trail(d,.71*sin(.46*d)+.13*(-1 if index%2 else 1)))
-		batch("s","dark",Vector3(0,.011,0),Vector3(.19,.035,.43))
-		for toe in 3:batch("s","rust",Vector3(-.078+toe*.078,.02,-.247),Vector3(.049,.03,.109))
+		batch("track","dark",Vector3(0,.011,0),Vector3.ONE)
 	root=Transform3D(Basis.IDENTITY,trail(START+10.3,1.62))
 	pipe(Vector3(0,.125,0),.064,.44,"red",1)
 	pipe(Vector3(.23,.125,0),.071,.18,"warm",1)
@@ -355,15 +373,19 @@ func _accident():
 	flare_light.light_volumetric_fog_energy=4.2
 	flickers.append([flare_light,3.8,1.8])
 	watching=group(self,trail(START+15.,-.9)+Vector3.UP*2.35)
+	var watcher_mat:=StandardMaterial3D.new()
+	watcher_mat.albedo_color=Color("090a0d")
+	watcher_mat.metallic_specular=.04
+	watcher_mat.roughness=.92
+	paint["watcher"]=watcher_mat
+	var figure:=group(watching,Vector3(0,-2.35,-.167))
+	figure.scale=Vector3.ONE*1.286
+	sculpt(figure,"figure0",Vector3.ZERO,"watcher")
+	var cowl:=group(figure,Vector3(.005,1.56,0))
+	cowl.rotation=Vector3(.14,-.095,-.21)
+	sculpt(cowl,"cowl",Vector3.ZERO,"watcher")
 	for side in [-1,1]:
-		shape(watching,"s","eye",Vector3(.065*side,0,0),Vector3(.042,.024,.036))
-	shape(watching,"s","dark",Vector3(0,-.02,-.16),Vector3(.36,.44,.28))
-	shape(watching,"s","dark",Vector3(0,-.69,-.21),Vector3(.66,1.17,.43))
-	for side in [-1,1]:
-		shape(watching,"s","dark",Vector3(.4*side,-.96,-.3),Vector3(.109,1.44,.109),Vector3(0,0,side*.13))
-		shape(watching,"s","dark",Vector3(.14*side,-1.7,-.21),Vector3(.146,1.44,.173),Vector3(0,0,side*.11))
-		for j in 4:
-			shape(watching,"s","dark",Vector3((.46+.031*j)*side,-1.75,-.26),Vector3(.026,.38,.032),Vector3(.34,0,side*(j-1)*.12))
+		shape(cowl,"b","eye",Vector3(.047*side,.235,.188),Vector3(.023,.011,.009),Vector3(0,.27*side,-.11*side))
 
 func _approach():
 	# Layers of low mist, old power lines and trail markers leading to the creek.
@@ -439,16 +461,8 @@ func _approach():
 	paint["silhouette"]=shadow
 	window_shape=group(self,root*Vector3(.03,1.48,.96),-.83)
 	window_neck=group(window_shape,Vector3(.04,.47,.02))
-	shape(window_neck,"s","silhouette",Vector3(0,.14,0),Vector3(.153,.46,.159))
-	shape(window_neck,"s","silhouette",Vector3(.021,.34,.06),Vector3(.284,.386,.34))
-	shape(window_neck,"s","silhouette",Vector3(.015,.259,.14),Vector3(.204,.315,.225))
-	shape(window_shape,"s","silhouette",Vector3(0,.14,0),Vector3(.44,.95,.27),Vector3(.15,0,-.12))
-	shape(window_shape,"s","silhouette",Vector3(.012,.39,0),Vector3(.72,.23,.27),Vector3(.15,0,-.12))
-	for s in [-1,1]:
-		shape(window_shape,"s","silhouette",Vector3(.34*s,.13,.09),Vector3(.129,.64,.14),Vector3(-.25,0,.26*s))
-		shape(window_shape,"s","silhouette",Vector3(.43*s,-.085,.467),Vector3(.119,.125,.71),Vector3(.12,0,.04*s))
-		for j in 4:
-			shape(window_shape,"s","silhouette",Vector3((.376+.037*j)*s,-.181,.791),Vector3(.03,.24-.028*j,.045),Vector3(-.22,0,.09*s))
+	sculpt(window_neck,"cowl",Vector3(0,0,.044),"silhouette")
+	sculpt(window_shape,"figure1",Vector3(0,-1.074,0),"silhouette")
 	root=Transform3D.IDENTITY
 	for i in 8:
 		var d:=float(i)*10.4-81.
@@ -542,7 +556,7 @@ func _windthrow():
 			var r:=.38-.023*h
 			var a:=rng.randf_range(-1.,1.)
 			var loc:=Vector3(sin(a)*r,h,cos(a)*r)
-			shape(pivot,"s","core" if j%5==1 else "pine",loc,Vector3(.034,rng.randf_range(.19,.62),.031),Vector3(.01,a,.03))
+			shape(pivot,"bark","core" if j%5==1 else "pine",loc,Vector3(.034,rng.randf_range(.19,.62),.031),Vector3(.01,a,.03))
 	for hazard in preload("res://scripts/course.gd").HAZARDS[0]:
 		var d:=float(hazard[0])
 		root=Transform3D(Basis.IDENTITY,trail(d))
@@ -557,11 +571,11 @@ func _windthrow():
 # Mud and stones still held by the radial roots of an uprooted pine.
 func _root_plate():
 	var base:=Vector3(.99,1.,0.)
-	batch("s","pine",base,Vector3(2.68,2.38,.49))
+	batch("slate","pine",base,Vector3(2.68,2.38,.49))
 	for j in 17:
 		var theta:=j*2.399
 		var point:=base+Vector3(.88*cos(theta),1.01*sin(theta),-.014)
-		batch("s","rock" if j%3==1 else "pine",point,Vector3(.76,.56,.47),Vector3(0,0,theta+.7))
+		batch("slate","rock" if j%3==1 else "pine",point,Vector3(.76,.56,.47),Vector3(0,0,theta+.7))
 		if j%3==0:batch("fern","foliage",point,Vector3.ONE*.62,Vector3(.67,theta,theta))
 	for j in 4:
 		var src:=Vector3(1.95+j*.46,.96,.0)
@@ -583,7 +597,7 @@ func _root_plate():
 			q.x=maxf(-CUT_EDGE+.09,q.x)
 			q.z=rng.randf_range(.095,.21)
 			if j==1:
-				batch("s","pine" if i%3 else "rock",q-Vector3.BACK*.21,Vector3(.53,.71,.46),Vector3(0,0,theta))
+				batch("slate","pine" if i%3 else "rock",q-Vector3.BACK*.21,Vector3(.53,.71,.46),Vector3(0,0,theta))
 			limb(prev,q,.18-.15*u,"core" if j==4 and i%3==0 else "bark")
 			if j>1 and i%2==0:
 				var tip:=q+tangent*.17+axis*.21
@@ -594,7 +608,7 @@ func _root_plate():
 	for i in 12:
 		var pt:=Vector3(.17+i*.24,rng.randf_range(.0,.32),rng.randf_range(-.22,.22))
 		batch("fern","foliage",pt,Vector3.ONE*rng.randf_range(.47,1.31),Vector3(0,i,0))
-		batch("s","rock",pt,Vector3(.65,.67,.39))
+		batch("slate","rock",pt,Vector3(.65,.67,.39))
 
 # A rack of wet logs outside the yard. Keep the exposed ends on the
 # right so runners can see the edge even at grazing angles.
@@ -610,7 +624,7 @@ func _timber_stack():
 		pipe(p+Vector3.RIGHT*.018,r*1.35,.007,"core",1)
 		for k in 6:
 			var knot:=p+Vector3(-rng.randf_range(.23,4.6),rng.randf_range(-.11,.12),r-.014)
-			batch("s","core" if k%3==0 else "pine",knot,Vector3(.31,.038,.041),Vector3(0,0,.097))
+			batch("bark","core" if k%3==0 else "pine",knot,Vector3(.31,.038,.041),Vector3(0,0,.097))
 	for x in [-3.61,-.49]:
 		for z in [-.27,.27]:
 			pipe(Vector3(x,1.23,z),.107,2.77,"rust")
@@ -652,7 +666,7 @@ func _snag(birch:bool):
 	for n in 57:
 		var a:=rng.randf_range(-1.3,1.3)
 		var pt:=base+Vector3(rng.randf_range(-3.2,3.2),sin(a)*.287,cos(a)*.287)
-		batch("s","pine" if birch or n%4 else "core",pt,Vector3(rng.randf_range(.056,.37),.043,.044),Vector3(-a,0,.076))
+		batch("bark","pine" if birch or n%4 else "core",pt,Vector3(rng.randf_range(.056,.37),.043,.044),Vector3(-a,0,.076))
 	# Spill reflected lamp light through the gap.
 	light(Vector3(hand*1.1,.51,-1.59),Color("8ecbd9") if birch else Color("f4b474"),1.38,4.5)
 	if not birch:light(Vector3(1.47,2.68,1.61),Color("85bdd7"),1.38,4.7)

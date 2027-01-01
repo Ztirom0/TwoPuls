@@ -22,6 +22,9 @@ var water:MeshInstance3D
 var airlock:Array[Node3D]=[]
 var wheels:Array[Node3D]=[]
 var craft:Node3D
+var blades:Array[Node3D]=[]
+var splashes:Array[GPUParticles3D]=[]
+var streams:Array[GPUParticles3D]=[]
 var paddles:Array[Node3D]=[]
 var elbows:Array[Node3D]=[]
 var port_lamp:MeshInstance3D
@@ -32,6 +35,10 @@ var beacon:Node3D
 var gate_lamp:MeshInstance3D
 var gauge:Node3D
 var ghost:Node3D
+var tail:Node3D
+var snout:Node3D
+var jaw:Node3D
+var flippers:Array[Node3D]=[]
 var foam_light:OmniLight3D
 var watcher:Node3D
 var mask:Node3D
@@ -142,15 +149,22 @@ func _hall():
 		_low(Vector3(a[0],LIFT if a[1]<OUTLET else 0.,a[1]),a[2])
 	# A flooded crew landing, rope coils, floating rescue rings.
 	for s in [-1,1]:
+		box(Vector3(17.*s,.05,2.77),Vector3(14.03,.96,12.43),"lead")
+		for j in 7:
+			var p:=Vector3(s*(10.42+j*2.166),1.09,-3.23)
+			pipe(p,.089,1.14,"steel")
+			box(p+Vector3.UP*.358,Vector3(.099,.21,.099),"brass")
+		for y in [.99,1.58]:
+			pipe(Vector3(17.02*s,y,-3.23),.065,13.97,"oxide",1)
 		for i in 15:
-			box(Vector3(4.64*s,.38,5.7-i*.59),Vector3(4.8,.24,.575),"timber")
+			box(Vector3(7.58*s,.38,5.7-i*.59),Vector3(4.8,.24,.575),"timber")
 		for i in 4:
-			var p:=Vector3(2.45*s,.4,5.4-i*2.7)
+			var p:=Vector3(5.39*s,.4,5.4-i*2.7)
 			pipe(p,.27,2.56,"rust")
 			for j in 5:pipe(p+Vector3.UP*(.33+j*.059),.36,.055,"brass")
 			pipe(p+Vector3.UP*1.21,.34,.084,"dim")
-		batch("ring","oxide",Vector3(3.12*s,.6,1.),Vector3(1.,.51,1.))
-		_lantern(Vector3(4.*s,2.32,-2.),AMBER,"torch",5.)
+		batch("ring","oxide",Vector3(6.06*s,.6,1.),Vector3(1.,.51,1.))
+		_lantern(Vector3(6.94*s,2.32,-2.),AMBER,"torch",5.)
 	_sign(Vector3(0.,3.74,-6.8),"PUMPWERK    /    07",.48,7.2)
 	_sign(Vector3(0.,2.05,-10.65),"BEI ROT    ·    RUDER STILL",.316,6.46)
 	for a in [[-15.,-20.],[15.,-20.],[-14.,-69.],[16.,-73.],[-16.,-131.],[-13.,-166.],[14.,-170.],[6.,-209.]]:
@@ -236,10 +250,79 @@ func _low(p:Vector3,w:float):
 			box(q+Vector3(0,.0,.41),Vector3(.33,.096,.06),"dim")
 	light(p+Vector3(0,1.8,1.4),AMBER,3.2,9.)
 
+func _gate_hardware(leaf:Node3D,z:float):
+	# Removable seal plates, rack guides and two long hydraulic rams.
+	var y:=0. if z==INLET else LIFT
+	for signum in [-1,1]:
+		var d:=float(signum)
+		var x:=14.5+4.41*d
+		pipe(Vector3(x,9.24,z+.76),.53,5.82,"oxide")
+		pipe(Vector3(x,11.67,z+.76),.64,.42,"lead")
+		for rod in [-.24,.24]:
+			pipe(Vector3(x+rod,9.37,z+.99),.058,4.99,"steel")
+		for border in [6.28,6.51,11.62]:
+			pipe(Vector3(x,border,z+.76),.611,.11,"brass")
+		var ram:=Vector3(4.41*d,1.22,.76)
+		shape(leaf,"t","steel",ram+Vector3.UP*2.85,Vector3(.279,5.81,.279))
+		shape(leaf,"b","oxide",ram,Vector3(.731,.57,.772))
+		shape(leaf,"t","lead",ram+Vector3.BACK*.387,Vector3(.39,.17,.39),Vector3(PI*.5,0,0))
+		shape(leaf,"t","brass",ram+Vector3.BACK*.475,Vector3(.241,.057,.241),Vector3(PI*.5,0,0))
+		for q in [1.01,2.77]:
+			shape(leaf,"b","steel",Vector3(2.42*d,q,.481),Vector3(4.63,.19,.174),Vector3(0,0,d*.369))
+		for j in 6:
+			var p:=Vector3(2.52*d,1.34+j*1.066,.472)
+			shape(leaf,"t","brass",p,Vector3(.097,.084,.097),Vector3(PI*.5,0,0))
+		for j in 9:
+			box(Vector3(x+d*.738,.65+j*.727,z+.524),Vector3(.214,.379,.114),"stripe")
+		box(Vector3(x+d*.738,3.54,z+.4),Vector3(.266,8.52,.194),"lead")
+		box(Vector3(x+d*.427,y+3.098,z+.824),Vector3(.271,2.146,.089),"lead")
+		pipe(Vector3(x+d*.427,y+3.098,z+.911),.119,2.011,"warm")
+		light(Vector3(x+d*.31,y+3.098,z+1.049),AMBER,1.3,4.)
+		for j in 7:
+			var t:=Vector3(x+d*.427,y+2.191+j*.31,z+.953)
+			box(t,Vector3(.238,.037,.103),"steel")
+		for j in 8:
+			box(Vector3(14.5+d*(.34+.633*j),8.35,z+.632),Vector3(.344,.621,.119),"stripe")
+		for b in [-1.,1.]:
+			shape(leaf,"t","brass",Vector3(2.031*d,4.87+.411*b,.604),Vector3(.074,.052,.074),Vector3(PI*.5,0,0))
+	for top in [4.23,5.49]:
+		shape(leaf,"b","oxide",Vector3(.0,top,.566),Vector3(4.47,.089,.092))
+	for i in 3:
+		var p:=Vector3(11.9+2.6*i,7.77,z+.883)
+		box(p,Vector3(1.471,.22,.46),"lead")
+		pipe(p+Vector3.DOWN*.162,.133,1.333,"cold",1)
+		light(p+Vector3.DOWN*.354,SALT,2.6,6.34)
+
+func _flood_pipes():
+	for s in [-1.,1.]:
+		var x:float=14.5+5.23*s
+		for z in [-93.88,-98.6,-108.84]:
+			var p:=Vector3(x,1.147,z)
+			var stream:=_spray(3.14,136)
+			stream.position=p+Vector3(-s*.71,.0,0.)
+			streams.append(stream)
+			pipe(p,1.829,.352,"dark",1)
+			batch("ring","oxide",p-Vector3.RIGHT*.236*s,Vector3.ONE*1.9,Vector3(0,.0,PI*.5))
+			for j in 11:
+				var off:=(j-5)*.136
+				box(p+Vector3(-s*.302,.0,off),Vector3(.079,2.*sqrt(.56-off*off),.048),"steel")
+			for j in 12:
+				var a:=TAU*j/12.
+				pipe(p+Vector3(-s*.353,.852*sin(a),.852*cos(a)),.067,.048,"brass",1)
+			pipe(p+Vector3(-s*.12,5.2,.0),.286,8.52,"green")
+			for k in 6:
+				pipe(p+Vector3(-s*.12,1.23+k*1.377,.0),.366,.152,"rust")
+		for z in [-92.,-106.83]:
+			for d in [-.341,.341]:
+				pipe(Vector3(x-.247*s,3.52,z+d),.062,8.78,"oxide")
+			for j in 27:pipe(Vector3(x-.247*s,.223+j*.279,z),.045,.677,"brass",2)
+
 func _lock():
+	_flood_pipes()
 	for z in [INLET,OUTLET]:
 		var leaf:=group(self,Vector3(14.5,0,z))
 		airlock.append(leaf)
+		_gate_hardware(leaf,z)
 		shape(leaf,"b","green",Vector3(0,3.55,0),Vector3(11.13,8.,.54))
 		for i in 12:
 			shape(leaf,"b","steel",Vector3(0,i*.68,-.02),Vector3(11.14,.167,.87))
@@ -287,31 +370,240 @@ func _inspection():
 	pipe(Vector3(0,-.126,1.019),.044,2.03,"steel",1)
 	box(Vector3(0,1.34,.57),Vector3(2.6,.48,.29),"lead")
 	label(Vector3(0,1.34,.731),"SCHLEUSENWACHE",.192,Color("d4b992"))
-	box(Vector3(0,-1.47,.65),Vector3(2.21,.84,.83),"rubber")
+	box(Vector3(0,-1.47,.65),Vector3(2.21,.84,.83),"lead")
+	for j in 8:box(Vector3(0,-1.15-.085*j,1.076),Vector3(2.07,.053,.041),"steel",Vector3(-.4,0,0))
 	box(Vector3(0,-2.16,.65),Vector3(2.21,.63,.83),"lead")
 	root=Transform3D.IDENTITY
 	watcher=group(self,Vector3(18.74,3.04,-104.36),-PI/2)
-	shape(watcher,"s","rubber",Vector3(0,.84,0),Vector3(.57,1.06,.312))
-	shape(watcher,"s","lead",Vector3(0,1.275,0),Vector3(.73,.41,.329))
-	shape(watcher,"t","dark",Vector3(0,1.49,0),Vector3(.17,.33,.17))
-	mask=group(watcher,Vector3(0,1.65,.022))
-	shape(mask,"s","rubber",Vector3(0,0,0),Vector3(.31,.433,.32))
-	shape(mask,"s","dark",Vector3(0,-.102,.098),Vector3(.244,.232,.158))
-	shape(watcher,"b","ivory",Vector3(-.173,1.24,.163),Vector3(.172,.127,.017))
-	label(Vector3(-.173,1.24,.174),"17",.088,Color("211d1d"),watcher)
-	for s in [-1.,1.]:
-		shape(mask,"s","dark",Vector3(.065*s,.01,.14),Vector3(.082,.069,.056))
-		shape(mask,"s","eye",Vector3(.065*s,.01,.17),Vector3.ONE*.013)
-		shape(watcher,"s","lead",Vector3(.372*s,1.155,.0),Vector3(.16,.56,.14),Vector3(.06,0,s*.36))
-		shape(watcher,"s","rubber",Vector3(.452*s,1.21,.122),Vector3(.135,.581,.13),Vector3(.39,0,-s*.12))
-		shape(watcher,"s","dark",Vector3(.442*s,1.489,.232),Vector3(.147,.189,.078))
-		for k in 5:
-			shape(watcher,"t","dark",Vector3((.361+.038*k)*s,1.589+.036*sin(k*.86),.25),Vector3(.026,.184,.025),Vector3(0,0,s*(2-k)*.147))
+	_guard()
 	window_glow=light(Vector3(17.88,5.27,-104.41),AMBER,.0,2.47,self)
 	watcher.visible=false
 
+# Cross sections give the slicker, wet faces, boots and oar blades their
+# own outlines. Each station is [height, x radius, z radius, z offset].
+func _loft(parent:Node3D,mat:String,rows:Array,power:=1.,rough:=0.)->MeshInstance3D:
+	var mesh:=SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const N:=24
+	for k in rows.size():
+		var r:Array=rows[k]
+		for i in N:
+			var a:=TAU*float(i)/N
+			var x:=cos(a)
+			var z:=-sin(a)
+			var wave:=1.+rough*(sin(a*5.+k*.41)*.53+sin(a*9.-k*.66)*.47)
+			mesh.set_uv(Vector2(float(i)/N,r[0]))
+			mesh.add_vertex(Vector3(signf(x)*pow(absf(x),power)*r[1]*wave,r[0],signf(z)*pow(absf(z),power)*r[2]*wave+r[3]))
+			if k>0:
+				var p:=(k-1)*N+i
+				var q:=(k-1)*N+(i+1)%N
+				for v in [p,p+N,q,q,p+N,q+N]:mesh.add_index(v)
+	mesh.generate_normals()
+	var part:=MeshInstance3D.new()
+	part.mesh=mesh.commit()
+	part.material_override=paint[mat]
+	parent.add_child(part)
+	return part
+
+func _link(parent:Node3D,mat:String,a:Vector3,b:Vector3,d:float)->MeshInstance3D:
+	var part:=shape(parent,"t",mat,(a+b)*.5,Vector3(d,a.distance_to(b),d))
+	part.quaternion=Quaternion(Vector3.UP,a.direction_to(b))
+	return part
+
+func _guard():
+	# A cinched, torn oilskin. The hands, with split knuckles, brace the bars.
+	_loft(watcher,"green",[[.02,.37,.18,-.08],[.64,.317,.166,-.04],[.84,.288,.148,-.045],[.98,.267,.154,-.025],[1.14,.322,.18,0.],[1.29,.356,.169,.0],[1.345,.31,.141,.02],[1.421,.113,.108,.024]],.86,.091)
+	_link(watcher,"mold",Vector3(.0,1.3,0.),Vector3(.0,1.67,.02),.17)
+	_loft(watcher,"rubber",[[1.31,.177,.142,.03],[1.37,.158,.15,.057],[1.458,.166,.151,.052]],.85,.075)
+	_link(watcher,"lead",Vector3(.014,.56,.14),Vector3(-.017,1.346,.178),.029)
+	for j in 6:shape(watcher,"t","brass",Vector3(.0,.73+j*.106,.172),Vector3(.023,.011,.023),Vector3(PI*.5,0,0))
+	shape(watcher,"b","ivory",Vector3(-.173,1.24,.177),Vector3(.171,.125,.017))
+	label(Vector3(-.173,1.24,.188),"17",.088,Color("211d1d"),watcher)
+	mask=group(watcher,Vector3(0,1.65,.066))
+	_loft(mask,"mold",[[-.244,.018,.022,.091],[-.205,.074,.083,.061],[-.141,.106,.111,.032],[-.081,.127,.144,.012],[-.039,.15,.153,.008],[.056,.152,.173,.0],[.128,.14,.15,-.016],[.185,.101,.118,-.023],[.213,.019,.016,-.024]],.87,.054)
+	_loft(mask,"ivory",[[-.191,.031,.023,.174],[-.16,.077,.034,.15],[-.094,.109,.038,.139],[-.051,.142,.041,.135],[.025,.134,.034,.134],[.076,.133,.05,.139],[.111,.108,.048,.118],[.142,.092,.04,.094]],.78,.09)
+	_link(mask,"rubber",Vector3(0,-.139,.188),Vector3(0,-.1,.188),.083)
+	_link(mask,"dark",Vector3(-.061,-.106,.188),Vector3(.059,-.111,.192),.033)
+	for j in 9:
+		_link(mask,"brass",Vector3((j-4)*.011,-.096,.207),Vector3((j-4)*.012,-.115-rng.randf()*.014,.204),.0071)
+	_link(mask,"mold",Vector3(-.006,.017,.168),Vector3(.0,-.057,.196),.036)
+	for s in [-1.,1.]:
+		shape(mask,"s","dark",Vector3(.064*s,.009,.169),Vector3(.096,.081,.05))
+		shape(mask,"s","eye",Vector3(.064*s,.003,.198),Vector3(.012,.019,.013))
+		for i in 12:
+			var x:float=s*(.11+i*.0057)
+			var start:=Vector3(s*.056,.177,.041)
+			var knot:=Vector3(x,.049,.103-rng.randf()*.151)
+			var tip:=Vector3(x+s*.03,-.198-rng.randf()*.22,knot.z-.056)
+			_link(mask,"dark",start,knot,.028)
+			_link(mask,"rubber",knot,tip,.019)
+		var upper:=Vector3(.29*s,1.294,.014)
+		var low:=Vector3(.478*s,.932,.10)
+		var wrist:=Vector3(.449*s,1.397,.253)
+		_link(watcher,"green",upper,low,.146)
+		_link(watcher,"lead",low,wrist,.131)
+		_link(watcher,"rubber",wrist-Vector3.UP*.096,wrist,.147)
+		_link(watcher,"mold",wrist,wrist+Vector3.UP*.131,.103)
+		var hand:=group(watcher,wrist)
+		_loft(hand,"mold",[[.018,.044,.042,.0],[.066,.071,.042,.016],[.139,.077,.04,.031],[.164,.063,.029,.037]],.81,.06)
+		for j in 5:
+			var offset:float=(float(j)-2.)*.034*s
+			var start:=Vector3(offset,.132 if j>0 else .064,.049)
+			var joint:=start+Vector3(offset*.38,.077+sin(j*PI*.29)*.047,.031)
+			var end:=joint+Vector3(offset*.25,.059,.046)
+			_link(hand,"mold",start,joint,.027)
+			_link(hand,"ivory",joint,end,.023)
+			_link(hand,"dark",end,end+Vector3(0,-.023,.014),.018)
+
+func _fabric(color:Color,damp:float,organic:=false)->ShaderMaterial:
+	var mat:=ShaderMaterial.new()
+	mat.shader=preload("res://assets/sluice_skin.gdshader")
+	mat.set_shader_parameter("tint",color)
+	mat.set_shader_parameter("flecks",FIELD)
+	mat.set_shader_parameter("damp",damp)
+	mat.set_shader_parameter("organic",organic)
+	return mat
+
+func _clothing():
+	for entry in [["denim","393e3d",.86],["strap","4e4135",.61],["tread","151a1b",.82],["line","9a7951",.87],["chrome","978971",.33]]:
+		var cloth:=StandardMaterial3D.new()
+		cloth.albedo_color=Color(entry[1])
+		cloth.roughness=entry[2]
+		if entry[0]=="chrome":cloth.metallic=.61
+		if entry[0] in ["denim","strap","line"]:
+			paint[entry[0]]=_fabric(Color(entry[1]),.91-entry[2])
+		else:paint[entry[0]]=cloth
+
+func _crew(s:float):
+	# A bent, booted leg in the footwell. The elbows follow the handle
+	# sockets so the sleeves stay attached even with the camera turned.
+	var arm:=group(craft,Vector3(.269*s,.652,-.003))
+	elbows.append(arm)
+	_loft(arm,"denim",[[-.088,.021,.037,-.046],[-.049,.079,.113,-.043],[.013,.105,.133,-.029],[.05,.098,.12,.028],[.072,.106,.114,.061],[.103,.091,.115,.076],[.123,.103,.119,.096],[.158,.096,.114,.136],[.271,.086,.092,.221],[.391,.081,.066,.298]],.91,.083)
+	_link(arm,"strap",Vector3(.083*s,.018,.02),Vector3(.0,.097,.097),.021)
+	var leg:=group(craft,Vector3(.173*s,0.,-.428),s*.094)
+	_loft(leg,"denim",[[.33,.073,.082,-.173],[.372,.081,.104,-.172],[.392,.083,.101,-.162],[.431,.079,.092,-.153],[.46,.096,.107,-.141],[.506,.098,.107,-.108],[.55,.113,.119,-.087],[.618,.097,.116,-.037],[.654,.111,.109,-.017],[.702,.095,.089,.009],[.724,.077,.071,.016],[.741,.021,.015,.022]],.81,.061)
+	var thigh:=_loft(leg,"denim",[[-.073,.092,.078,-.01],[.0,.102,.107,.0],[.087,.097,.103,.015],[.12,.111,.107,.019],[.148,.104,.116,.029],[.204,.105,.118,.043],[.305,.131,.126,.05],[.442,.137,.14,.071],[.53,.145,.12,.064]],.77,.061)
+	thigh.position=Vector3(0,.622,0.)
+	thigh.rotation.x=PI*.5+.32
+	var pad:=_loft(leg,"tread",[[.641,.095,.104,.017],[.702,.101,.102,.018],[.724,.089,.092,.018],[.738,.079,.084,.018],[.744,.019,.016,.018]],.662)
+	pad.position.y=.008
+	for j in 3:
+		shape(leg,"b","tread",Vector3(0,.754-.006*j,-.021+j*.041),Vector3(.109,.017,.029),Vector3(.168,0,0))
+	for j in 2:
+		shape(leg,"b","strap",Vector3(.0,.677-.019*j,.166+.083*j),Vector3(.217,.032,.042),Vector3(.223,0,0))
+		shape(leg,"b","chrome",Vector3(.068*s,.698-.019*j,.166+.083*j),Vector3(.029,.011,.036),Vector3(.223,0,0))
+	var boot:=group(leg,Vector3(.0,.243,-.207),s*.11)
+	_loft(boot,"tread",[[.002,.077,.187,-.055],[.024,.082,.184,-.055],[.046,.082,.181,-.059],[.056,.08,.173,-.061]],.61)
+	_loft(boot,"strap",[[.033,.079,.18,-.054],[.067,.083,.18,-.052],[.093,.079,.171,-.051],[.119,.067,.14,-.034],[.141,.064,.112,-.013],[.189,.071,.09,-.002],[.236,.08,.085,.012]],.68,.041)
+	for j in 4:
+		var v:=Vector3(.045,.127+.019*j,-.141+.017*j)
+		for a in [-1,1]:
+			var start:=Vector3(a*v.x,v.y,v.z)
+			_link(boot,"tread",start,start+Vector3(-a*.09,.016,.005),.0071)
+			shape(boot,"t","chrome",start,Vector3(.013,.009,.013))
+	_loft(boot,"tread",[[.196,.079,.096,.0],[.209,.083,.091,.0],[.233,.082,.09,.0]],.78)
+
+func _spray(force:float,count:int)->GPUParticles3D:
+	var spray:=GPUParticles3D.new()
+	add_child(spray)
+	spray.emitting=false
+	spray.local_coords=false
+	spray.amount=count
+	spray.lifetime=.55
+	spray.visibility_aabb=AABB(Vector3(-3,-2,-3),Vector3(6,5,6))
+	spray.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var proc:=ParticleProcessMaterial.new()
+	proc.gravity=Vector3.DOWN*10.
+	proc.initial_velocity_min=.81
+	proc.initial_velocity_max=force
+	proc.spread=68.
+	proc.direction=Vector3.UP
+	proc.scale_min=.11
+	proc.scale_max=1.
+	proc.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	proc.emission_box_extents=Vector3(.12,.011,.22)
+	spray.process_material=proc
+	var mesh:=SphereMesh.new()
+	mesh.radius=.017
+	mesh.height=.051
+	mesh.radial_segments=5
+	mesh.rings=2
+	var sheen:=StandardMaterial3D.new()
+	sheen.roughness=.122
+	sheen.albedo_color=Color("82b9c9")
+	sheen.emission_enabled=true
+	sheen.emission=Color("456a72")
+	mesh.material=sheen
+	spray.draw_pass_1=mesh
+	return spray
+
+func _oar(s:float):
+	splashes.append(_spray(2.27,84))
+	var base:=Vector3(.704*s,.623,-.68)
+	var socket:=group(craft,base)
+	paddles.append(socket)
+	for signum in [-1.,1.]:
+		var pin:=Vector3(0.,-.083,.062*signum)
+		_link(craft,"brass",base+pin,base+pin+Vector3.UP*.127,.026)
+		_link(craft,"chrome",base+pin+Vector3.UP*.108,base+pin+Vector3.UP*.131,.046)
+	shape(socket,"t","timber",Vector3(.416*s,0,0),Vector3(.046,1.99,.046),Vector3(0,0,PI/2))
+	for a in [-.049,.049]:
+		shape(socket,"t","brass",Vector3(a*s,0,0),Vector3(.079,.016,.079),Vector3(0,0,PI/2))
+	shape(socket,"t","tread",Vector3.ZERO,Vector3(.067,.093,.067),Vector3(.0,.0,PI*.5))
+	shape(socket,"t","strap",Vector3(-.442*s,0,0),Vector3(.051,.242,.051),Vector3(.0,.0,PI*.5))
+	for i in 12:
+		var mat:="chrome" if i in [0,11] else "tread"
+		shape(socket,"t",mat,Vector3((-.33-.021*i)*s,0,0),Vector3(.055,.007,.055),Vector3(-.14,0,PI/2))
+	for i in 2:
+		shape(socket,"t","line",Vector3(s*(.29+.48*i),0,0),Vector3(.053,.081,.053),Vector3(0,0,PI/2))
+	var blade:=group(socket)
+	blades.append(blade)
+	_loft(blade,"oxide",[[.91,.022,.021,.0],[.994,.031,.036,.0],[1.08,.032,.066,.0],[1.182,.028,.081,.0],[1.484,.022,.099,.0],[1.66,.018,.101,.0],[1.697,.013,.082,.0],[1.707,.001,.005,.0]],.71).rotation.z=-s*PI*.5
+	shape(blade,"b","ivory",Vector3(1.532*s,0,0),Vector3(.061,.046,.183))
+	_link(blade,"chrome",Vector3(1.093*s,.03,.0),Vector3(1.636*s,.017,.0),.014)
+
+func _fittings():
+	# Cleats, safety lanyard, instrument binnacle, loose rope and a repair kit.
+	for s in [-1.,1.]:
+		_link(craft,"steel",Vector3(.701*s,.524,-1.66),Vector3(.276*s,.524,-2.36),.068)
+		for j in 10:
+			var p:=Vector3(.636*s,.47,.951-.267*j)
+			_link(craft,"chrome",p,p+Vector3(.047*s,0.,0.),.026)
+		for j in 4:
+			var m:=Vector3(.603*s,.375,-.82-.146*j)
+			_link(craft,"line",m+Vector3(.081*s,.118,.047),m-Vector3(.064*s,.121,.046),.014)
+		for j in 9:
+			var angle:=j*TAU/9.
+			var p:=Vector3(s*.7+.066*cos(angle),.484,-1.586+.066*sin(angle))
+			_link(craft,"chrome",p,p+Vector3.UP*.171,.009)
+		shape(craft,"t","lead",Vector3(.7*s,.659,-1.586),Vector3(.145,.021,.145))
+		shape(craft,"t","brass",Vector3(.7*s,.49,-1.586),Vector3(.145,.026,.145))
+		for y in [.494,.656]:
+			_link(craft,"chrome",Vector3(.286*s,y,-1.398),Vector3(.286*s,y,-1.37),.023)
+		shape(craft,"b","lead",Vector3(.194*s,.632,-1.348),Vector3(.135,.019,.119),Vector3(-.12,0,0))
+		for j in 2:
+			_link(craft,"tread",Vector3(.143*s,.515,-1.37),Vector3(.454*s,.236,-1.05-.29*j),.022)
+	_link(craft,"steel",Vector3(-.128,.712,-2.325),Vector3(.128,.712,-2.325),.045)
+	for j in 7:
+		shape(craft,"ring","line",Vector3(.414,.49+j*.017,-1.54),Vector3(.246+.009*sin(j),.158,.23),Vector3(0,.011*j,.054))
+	var kit:=group(craft,Vector3(-.404,.338,-1.01),.24)
+	shape(kit,"b","green",Vector3.ZERO,Vector3(.269,.179,.394))
+	shape(kit,"b","lead",Vector3(0,.099,0),Vector3(.276,.031,.412))
+	for a in [-.112,.112]:
+		shape(kit,"b","tread",Vector3(.0,.052,a),Vector3(.283,.148,.029))
+		shape(kit,"b","brass",Vector3(.061,.128,a),Vector3(.035,.011,.042))
+	for j in 5:
+		var p:=Vector3(.497,.272,-.92+.113*j)
+		shape(craft,"ring","line",p,Vector3(.152,.091,.378),Vector3(.23,.081,.0))
+	for s in [-1.,1.]:
+		for j in 17:
+			shape(craft,"t","tread",Vector3(.546*s,.246,1.04-.159*j),Vector3(.019,.007,.019))
+
 func _launch_boat():
+	_clothing()
 	craft=group(self)
+	_fittings()
 	# Riveted skiff with raked bow, pronounced gunwales and two oarlocks.
 	shape(craft,"b","hull",Vector3(0,.086,-.24),Vector3(1.34,.21,2.86))
 	for j in 17:
@@ -329,28 +621,16 @@ func _launch_boat():
 		for j in 4:
 			shape(craft,"t","brass",Vector3(.71*s,.53,-1.05-.091*j),Vector3(.096,.064,.096),Vector3(PI/2,0,0))
 		shape(craft,"b","lead",Vector3(.704*s,.553,-.68),Vector3(.129,.089,.224))
-		var arm:=group(craft,Vector3(.269*s,.652,-.003))
-		elbows.append(arm)
-		shape(arm,"s","hull",Vector3(0,.069,.056),Vector3(.192,.309,.242),Vector3(.64,0,0))
-		shape(arm,"s","cloth",Vector3(-s*.041,.193,.117),Vector3(.195,.37,.242),Vector3(.54,0,0))
-		shape(craft,"s","rubber",Vector3(.167*s,.383,-.68),Vector3(.192,.217,.364))
-		shape(craft,"s","hull",Vector3(.154*s,.495,-.503),Vector3(.209,.249,.387),Vector3(.51,0,0))
-		shape(craft,"s","hull",Vector3(.154*s,.547,-.215),Vector3(.24,.225,.533),Vector3(-.25,0,0))
-		shape(craft,"s","rubber",Vector3(.156*s,.62,-.427),Vector3(.161,.083,.192))
-		var socket:=group(craft,Vector3(.704*s,.623,-.68))
-		paddles.append(socket)
-		shape(socket,"t","brass",Vector3.ZERO,Vector3(.097,.082,.097),Vector3(0,0,PI/2))
-		shape(socket,"t","timber",Vector3(.4*s,0,0),Vector3(.047,1.86,.047),Vector3(0,0,PI/2))
-		shape(socket,"t","rubber",Vector3(-.431*s,0,0),Vector3(.053,.21,.053),Vector3(0,0,PI/2))
-		for i in 4:shape(socket,"t","lead",Vector3((-.37-.043*i)*s,0,0),Vector3(.057,.009,.057),Vector3(0,0,PI/2))
-		shape(socket,"b","oxide",Vector3(1.31*s,0,0),Vector3(.69,.053,.17))
-		shape(socket,"b","ivory",Vector3(1.53*s,0,0),Vector3(.089,.057,.18))
+		_crew(s)
+		_oar(s)
 	shape(craft,"b","lead",Vector3(0,.29,-2.36),Vector3(.63,.52,.142))
 	shape(craft,"b","hull",Vector3(0,.294,1.21),Vector3(1.48,.46,.085))
 	for z in [-1.46,.37]:
 		shape(craft,"b","timber",Vector3(0,.428,z),Vector3(1.36,.097,.37))
 		for s in [-1,1]:shape(craft,"t","lead",Vector3(.53*s,.484,z),Vector3(.056,.026,.056))
-	for j in 4:shape(craft,"ring","brass",Vector3(.421,.492+j*.024,-1.536),Vector3(.244,.138,.239))
+	for j in 7:
+		shape(craft,"b","timber",Vector3(0,.253,-1.644-j*.092),Vector3(1.27-.115*j,.07,.087))
+	shape(craft,"ring","brass",Vector3(0.,.572,-1.387),Vector3(.208,.127,.208),Vector3(PI/2,0.,0.))
 	shape(craft,"b","green",Vector3(0,.558,-1.54),Vector3(.635,.243,.24))
 	shape(craft,"b","rubber",Vector3(0,.563,-1.537),Vector3(.61,.219,.246))
 	shape(craft,"t","brass",Vector3(0,.568,-1.406),Vector3(.199,.016,.199),Vector3(PI/2,0,0))
@@ -366,19 +646,100 @@ func _launch_boat():
 	shape(gauge,"b","dim",Vector3(0,.026,0),Vector3(.009,.074,.009))
 	shape(craft,"t","steel",Vector3(0,.615,-2.33),Vector3(.15,.16,.15))
 	for d in [-1,1]:
-		var lens:=shape(craft,"s","aqua",Vector3(d*.189,.57,-1.408),Vector3(.093,.093,.05))
+		shape(craft,"t","tread",Vector3(d*.189,.57,-1.406),Vector3(.122,.032,.122),Vector3(PI/2,0,0))
+		var lens:=shape(craft,"t","aqua",Vector3(d*.189,.57,-1.396),Vector3(.079,.026,.079),Vector3(PI/2,0,0))
 		if d<0:port_lamp=lens
 		else:starboard_lamp=lens
 		var red:=shape(craft,"t","rubber",Vector3(.7*d,.569,-1.586),Vector3(.117,.147,.117))
 		red_lenses.append(red)
 	alarm_lamp=light(Vector3(0,.94,-1.23),DANGER,0.,4.7,craft)
 	foam_light=light(Vector3.ZERO,SALT,0.,4.,self)
-	# A shadow and dorsal ridges breaching the surface before a strike.
+	_swimmer()
+
+# Dorsal scutes are an uneven silhouette above the wake before the
+# rest of the swimmer can be seen. The jaw follows the sound of the oars.
+func _swimmer():
 	ghost=group(self)
-	shape(ghost,"s","dark",Vector3.ZERO,Vector3(.74,.37,2.61))
-	for i in 12:
-		var y:=sin(PI*(i+1)/13.)
-		shape(ghost,"s","rubber",Vector3(0,.14*y,-1.04+i*.166),Vector3(.36*y,.43*y,.13),Vector3(-.68,0,0))
+	paint["hide"]=_fabric(Color("21262a"),.684,true)
+	paint["gum"]=_fabric(Color("682e25"),.708,true)
+	_loft(ghost,"hide",[[-1.28,.074,.061,.089],[-.98,.141,.129,.054],[-.74,.215,.199,.009],[-.39,.286,.259,-.047],[.038,.333,.301,-.075],[.314,.368,.31,-.098],[.57,.344,.281,-.098],[.82,.297,.226,-.09],[1.06,.231,.161,-.068],[1.16,.101,.085,-.055]],.93,.083).rotation.x=PI*.5
+	tail=group(ghost,Vector3(0,-.071,-1.02))
+	_loft(tail,"hide",[[-1.53,.014,.017,.19],[-1.39,.021,.167,.064],[-1.16,.045,.089,.0],[-.76,.062,.047,.044],[-.29,.109,.081,-.02],[.13,.151,.117,-.033]],.85,.108).rotation.x=PI*.5
+	for i in 16:
+		var w:=sin((i+1)*PI/17.)
+		var b:=group(ghost,Vector3(0,.08+.245*w,-1.09+.13*i))
+		b.rotation.x=-.76+.22*w
+		var crest:=_loft(b,"hide",[[.0,.068,.122,.0],[.09,.049,.107,.004],[.217,.023,.049,-.016],[.364,.002,.004,-.124]],.87,.14)
+		crest.scale.y=.35+.44*w+rng.randf()*.46
+		_link(b,"mold",Vector3(.0,.13,-.101),Vector3(.0,.267*crest.scale.y,-.122),.013)
+	snout=group(ghost,Vector3(0,.106,.844))
+	_loft(snout,"hide",[[.0,.28,.219,.0],[.19,.259,.191,-.067],[.317,.217,.132,-.104],[.417,.17,.086,-.072],[.466,.103,.057,-.045],[.485,.018,.012,-.047]],.79,.1).rotation.x=PI*.5
+	jaw=group(snout,Vector3(0,-.123,.013))
+	_loft(jaw,"gum",[[.0,.251,.119,.022],[.216,.184,.078,.024],[.409,.163,.052,.026],[.479,.061,.032,.018],[.493,.001,.005,.041]],.74,.088).rotation.x=PI*.5
+	# Two offset combs of hooked teeth. A frayed throat membrane spans
+	# the dark gap between them as the jaw opens.
+	var fang:=CylinderMesh.new()
+	fang.top_radius=.025
+	fang.bottom_radius=.001
+	fang.height=1.
+	fang.radial_segments=7
+	fang.rings=1
+	units["fang"]=fang
+	shape(snout,"s","dark",Vector3(.0,.0,.165),Vector3(.362,.28,.112))
+	for j in 17:
+		var ratio:=(j-8.)/8.
+		var z:=.422-.046*ratio*ratio
+		var h:=.066+rng.randf_range(.0,.074)
+		var upper:=Vector3(.155*ratio,.005,z)
+		var lower:=Vector3(.145*ratio,.034,z)
+		shape(snout,"fang","ivory" if j%3 else "mold",upper-Vector3.UP*h*.41,Vector3(.381,h,.46),Vector3(.276,.05,ratio*.123))
+		shape(jaw,"fang","mold" if j%4 else "ivory",lower+Vector3.UP*h*.311,Vector3(.34,h*.872,.296),Vector3(PI-.34,.0,ratio*.169))
+		var p:=Vector3(.14*ratio,.0,.432-.039*ratio*ratio)
+		_link(snout,"gum",p,p+Vector3(.004,.048,.003),.028)
+		_link(jaw,"gum",p-Vector3.UP*.021,p+Vector3(.006,.039,.001),.024)
+	_loft(jaw,"gum",[[.152,.06,.021,-.021],[.231,.082,.041,-.044],[.296,.074,.04,-.048],[.383,.038,.019,-.046],[.411,.012,.014,-.044]],1.,.084).rotation.x=.5*PI
+	for d in [-1.,1.]:
+		_link(snout,"gum",Vector3(.211*d,.002,.122),Vector3(.151*d,.012,.37),.038)
+		for j in 6:
+			var at:=Vector3((.192+j*.011)*d,.036,.272-.039*j)
+			var mid:=at+Vector3(.073*d,-.16,-.079)
+			_link(snout,"mold",at,mid,.012)
+			_link(snout,"hide",mid,mid+Vector3(.026*d,-.051-rng.randf()*.132,.018),.009)
+		for i in 12:
+			var x:float=d*(.204-.006*i)
+			var z:=.136+.026*i
+			var tooth:=Vector3(x,.002,z)
+			_link(snout,"ivory",tooth,tooth+Vector3(-.011*d,-.08-rng.randf()*.064,.019),.023)
+			var lower:=Vector3(x,.022,z-.021)
+			_link(jaw,"mold",lower,lower+Vector3(-.017*d,.052+rng.randf()*.042,.008),.021)
+		var orbit:=Vector3(.173*d,.199,.314)
+		shape(snout,"s","dark",orbit,Vector3(.153,.119,.166))
+		shape(snout,"s","ivory",orbit+Vector3(.042*d,.021,.045),Vector3(.066,.082,.082))
+		shape(snout,"s","eye",orbit+Vector3(.051*d,.04,.083),Vector3(.016,.022,.021))
+		for j in 8:
+			var p:=Vector3(.264*d,.154,.694-j*.157)
+			var q:=p+Vector3(.047*d,.132,-.096)
+			_link(ghost,"mold",p,q,.032)
+			_link(ghost,"hide",q,q+Vector3(-.138*d,.13,-.082),.045)
+		var arm:=group(ghost,Vector3(.29*d,.093,.51))
+		flippers.append(arm)
+		var elbow:=Vector3(.32*d,.161,-.38)
+		var wrist:=Vector3(.466*d,-.046,-.83)
+		_link(arm,"hide",Vector3.ZERO,elbow,.139)
+		_link(arm,"hide",elbow,wrist,.114)
+		for j in 5:
+			var start:=wrist+Vector3(d*(j-2.)*.022,.006,0.)
+			var end:=start+Vector3(d*(j-2.)*.063,-.079,-.26-.067*sin(j*.91))
+			_link(arm,"hide",start,end,.029)
+
+func _swim(t:float,hit:float):
+	var strike:=sin(clampf(hit,0.,1.)*PI)
+	tail.rotation.y=sin(t*8.9)*.58
+	snout.rotation.x=-.13-.61*strike+.061*sin(t*9.1)
+	jaw.rotation.x=.112+.109*cos(t*8.44)+strike*.589
+	for i in flippers.size():
+		flippers[i].rotation.y=(2.*i-1.)*(.46+.263*sin(t*5.7+i*.41))
+		flippers[i].rotation.x=.42*sin(t*5.7+i*.41)
 
 func animate(t:float,player:Vector3,threat:float):
 	super.animate(t,player,threat)

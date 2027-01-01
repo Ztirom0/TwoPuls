@@ -11,15 +11,24 @@ var votes:=0
 var index:=0
 var delay:=.1
 var entered:=false
+var stagger:=.064
+var starboard:=-1.
+var _age:=-1.
 
-func click(g,key:int):
-	g._press(0,key)
-	g._press(1,key)
+func pull_ring(g):
+	g._press(0,2)
+	g._press(1,2)
 	votes+=1
 
 func tick(g,dt:float):
 	if g.curtain>0 or g.screen!="play":return
 	var w=g.world
+	if g.age<_age:
+		index=0
+		delay=.1
+		entered=false
+		starboard=-1.
+	_age=g.age
 	delay-=dt
 	if w.phase in [w.Phase.MOOR,w.Phase.FLOOD]:
 		g.movement=Vector2.ZERO
@@ -32,7 +41,7 @@ func tick(g,dt:float):
 		var aim:Vector3=w.BELL-g.pos-Vector3.UP*g.eye_height
 		g.pitch=atan2(aim.y,Vector2(aim.x,aim.z).length())
 		g.yaw=atan2(-aim.x,-aim.z)-w.heading
-		if w.target(g)==130:click(g,2)
+		if w.target(g)==130:pull_ring(g)
 		return
 	var route:Array=(EAST if east else WEST)+CHANNEL
 	if w.phase>=w.Phase.RELEASE:
@@ -44,7 +53,7 @@ func tick(g,dt:float):
 	var p:=Vector2(g.pos.x,-g.pos.z)
 	if index<route.size()-1 and p.distance_to(route[index])<2.1:index+=1
 	var d:Vector2=route[index]-p
-	var diff:=angle_difference(w.heading,atan2(-d.x,d.y))
+	var diff:=angle_difference(w.heading+w.spin*.29+w.rudder*.071,atan2(-d.x,d.y))
 	g.movement=Vector2(clampf(-diff*2.7,-1.,1.),-.68).limit_length()
 	if absf(diff)>1.12:g.movement.y=.68
 	g.yaw=lerp_angle(g.yaw,.16*sin(g.age*.94),.19)
@@ -54,6 +63,14 @@ func tick(g,dt:float):
 		if absf(g.pos.z-a[1])<2.65 and absf(g.pos.x-a[0])<a[2]*.5+1.:low=true
 	g._hold(0,low)
 	g._hold(1,low)
-	if delay<=0 and (reckless or w.warning<=0. or w.warning>=w.RED_END) and absf(diff)<1.02 and w.target(g)==10:
-		click(g,1 if w.last_hand!=1 else 2)
-		delay=1.28
+	var quiet:bool=not reckless and w.warning>0. and w.warning<w.RED_END
+	if delay<=0. and not quiet and absf(diff)<1.02 and w.target(g)==10 and w.strokes.x<=0.:
+		g._press(0,1)
+		delay=.895
+		starboard=stagger
+	if starboard>=0.:
+		starboard-=dt
+		if starboard<=.0:
+			g._press(1,2)
+			votes+=1
+			starboard=-1.

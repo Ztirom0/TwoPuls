@@ -114,7 +114,7 @@ func _gantry(i:int,y:float):
 	shape(pulley,"t","brass",Vector3.ZERO,Vector3(.62,.42,.62),Vector3(PI/2,0,0))
 	shape(pulley,"t","steel",Vector3.ZERO,Vector3(.31,.47,.31),Vector3(PI/2,0,0))
 	shape(pulley,"b","oxide",Vector3(0,-.31,0),Vector3(.29,.49,.25))
-	shape(pulley,"loop","rust",Vector3(0,-.693,0),Vector3.ONE*.642,Vector3(PI/2,0,0))
+	sculpt(pulley,"hook",Vector3(0,-.826,0))
 	shape(pulley,"t","warm",Vector3(0,.27,0),Vector3(.13,.21,.13))
 	light(Vector3(0,-.27,.39),WARM,1.24,2.4,pulley)
 	cranes.append([crane,carriage,hook,pulley,float(i)])
@@ -274,11 +274,11 @@ func _frozen(i:int,dist:float):
 			var p:=Vector3(s*(4.88+.42*sin(float(i+j))),.79,j*1.66-2.67)
 			var k:=rng.randf_range(.72,1.89)
 			var basis:=Vector3(.09*sin(j*4.),i*.34,s*.14)
-			batch("s","pale",p,Vector3(1.31,4.88*k,2.48),basis)
+			casting("slate","pale",p,Vector3(1.31,4.88*k,2.48),basis)
 			pipe(p+Vector3.UP*3.19,.25,3.54,"pale")
 			for b in 4:
 				var tip:=p+Vector3(-s*.41,3.16,float(b)*.36-.9)
-				pipe(tip,.091,rng.randf_range(.97,2.8),"pale")
+				casting("ice","pale",tip,Vector3(.125,rng.randf_range(.97,2.8),.125))
 		box(Vector3(3.76*s,.08,0),Vector3(.95,.3,dist+1.27),"pale")
 		pipe(Vector3(3.44*s,.32,0),.061,dist+1.1,"cold",2)
 		if i%3==0:

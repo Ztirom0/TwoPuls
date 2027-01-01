@@ -78,9 +78,7 @@ func _fan(x:float,y:float,z:float,r:float):
 	pipe(center,r,.18,"rubber",2)
 	batch("rim","lead",center+Vector3.BACK*.17,Vector3.ONE*r,Vector3(PI/2,0,0))
 	var turbine:=group(self,root*(center+Vector3.BACK*.125),root.basis.get_euler().y)
-	for i in 8:
-		var a:=TAU*i/8.
-		shape(turbine,"b","cast",Vector3(sin(a),cos(a),0)*r*.235,Vector3(r*.123,r*.356,.04),Vector3(0,.35,-a-.21))
+	sculpt(turbine,"rotor",Vector3.ZERO,"cast",Vector3.ONE*r*.918)
 	turbines.append(turbine)
 	pipe(center+Vector3.BACK*.218,r*.16,.18,"primer",2)
 	for i in 15:
@@ -195,7 +193,7 @@ func _machine(j:int,s:int):
 	pipe(Vector3(0,4.51,-1.65),1.09,.55,"steel")
 	pipe(Vector3(0,4.23,-1.65),1.12,.11,"brass")
 	var m:=group(self,root*Vector3(0,2.9,-1.65),root.basis.get_euler().y)
-	shape(m,"b",color,Vector3.ZERO,Vector3(2.52,.62,1.39))
+	sculpt(m,"case",Vector3.ZERO,color,Vector3(2.52,.62,1.39))
 	shape(m,"b","stripe",Vector3(0,-.29,0),Vector3(2.51,.19,1.44))
 	shape(m,"b","steel",Vector3(0,-.452,0),Vector3(2.1,.14,1.03))
 	shape(m,"t","lead",Vector3.UP*1.52,Vector3(.72,2.8,.72))
@@ -206,10 +204,7 @@ func _machine(j:int,s:int):
 	var flash:OmniLight3D
 	if j%2==0:
 		wheel=group(self,root*Vector3(0,5.04,-.632),root.basis.get_euler().y)
-		shape(wheel,"rim","primer",Vector3.ZERO,Vector3.ONE*1.49,Vector3(PI/2,0,0))
-		for k in 3:
-			shape(wheel,"b","lead",Vector3.ZERO,Vector3(.098,1.34,.076),Vector3(0,0,k*PI/3.))
-		shape(wheel,"t","brass",Vector3(0,0,.064),Vector3(.34,.21,.34),Vector3(PI/2,0,0))
+		sculpt(wheel,"wheel",Vector3.ZERO,"selvage",Vector3.ONE*1.49)
 		shape(wheel,"nut","steel",Vector3(0,-.45,.069),Vector3(.25,.135,.25),Vector3(PI/2,0,0))
 		pipe(Vector3(0,1.38,-1.37),.057,2.6,"warm",1)
 		flash=light(Vector3(0,1.56,-.92),WARM,1.31,4.)
@@ -389,7 +384,7 @@ func _shelter():
 			box(Vector3(s*3.,.53,z),Vector3(2.,1.06,2.),"rust")
 			box(Vector3(s*3.,1.11,z),Vector3(2.07,.15,2.05),"stripe")
 			for i in 3:
-				pipe(Vector3(s*(2.44+i*.59),1.68,z),.51,.99,"steel")
+				casting("drum","steel",Vector3(s*(2.44+i*.59),1.68,z),Vector3(.51,.99,.51))
 		pipe(Vector3(s*4.,4.91,12),.47,24.,"rust",2)
 		# Two ventilation banks behind the gate, each with a bolted mounting frame.
 		root=Transform3D.IDENTITY

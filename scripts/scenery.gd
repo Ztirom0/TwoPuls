@@ -139,7 +139,9 @@ func _wing(i:int,side:int):
 				if rng.randf()<.17:continue
 				var x:float=(k-2)*1.09
 				var h:=rng.randf_range(.59,1.27)
-				box(Vector3(x,y+.09+h*.5,-.51),Vector3(1.,h,.99),"cloth" if k%2==0 else "rust")
+				if k%2==0:
+					casting("cushion","cloth",Vector3(x,y+.09+h*.5,-.51),Vector3(1.,h,.99))
+				else:box(Vector3(x,y+.09+h*.5,-.51),Vector3(1.,h,.99),"rust")
 				box(Vector3(x,y+.38,.001),Vector3(.37,.16,.03),"wall")
 		if (i+side)%5==0:_hang()
 	elif kind==Trip.YARD:
@@ -155,7 +157,7 @@ func _wing(i:int,side:int):
 			box(Vector3(.31,1.47,-1.47),Vector3(2.48,.76,1.61),"oxide")
 			box(Vector3(.31,1.48,-.64),Vector3(2.19,.49,.09),"rubber")
 			for x in [-1.4,1.45]:
-				pipe(Vector3(x,.52,-.37),.92,.44,"rubber",2)
+				casting("tyre","rubber",Vector3(x,.52,-.37),Vector3.ONE,Vector3(PI/2,0,0))
 				pipe(Vector3(x,.52,-.13),.56,.071,"steel",2)
 			for k in 3:pipe(Vector3(-2.28,.22+k*.34,.02),.81,.32,"rubber")
 	elif kind==Trip.COLD:
@@ -165,7 +167,7 @@ func _wing(i:int,side:int):
 		if i%3==0:_hang()
 		for n in 9:
 			var p:=Vector3(rng.randf_range(-2.,2.),4.88,.18)
-			pipe(p,.08,rng.randf_range(.92,3.56),"wall")
+			casting("ice","wall",p,Vector3(.132,rng.randf_range(.92,3.56),.132))
 	else:
 		for k in 3:
 			pipe(Vector3(0,2.65+k*.76,-.77),.6,7.46,"steel" if k==1 else "rust",1)
@@ -174,9 +176,7 @@ func _wing(i:int,side:int):
 			var fan:=group(self,p,root.basis.get_euler().y)
 			fans.append(fan)
 			pipe(Vector3(0,1.45,-.93),2.82,.38,"rubber",2)
-			for blade in 6:
-				var a:=TAU*blade/6.
-				shape(fan,"b","steel",Vector3(.63*sin(a),.63*cos(a),0),Vector3(.38,1.14,.14),Vector3(0,.49,-a))
+			sculpt(fan,"rotor",Vector3.ZERO,"steel",Vector3.ONE*2.83)
 			pipe(Vector3(0,1.45,-.4),.46,.22,"red",2)
 			batch("loop","steel",Vector3(0,1.45,-.194),Vector3.ONE*3.06,Vector3(PI/2,0,0))
 			for j in 9:
@@ -240,7 +240,7 @@ func _design():
 		return
 	if kind==Trip.YARD:
 		bottle=group(self)
-		shape(bottle,"t","safe",Vector3.ZERO,Vector3(.082,.27,.082))
+		sculpt(bottle,"glass",Vector3(0,.027,0),"safe",Vector3(.082,.334,.082))
 		shape(bottle,"t","steel",Vector3(0,.177,0),Vector3(.037,.089,.037))
 		shape(bottle,"t","cloth",Vector3.ZERO,Vector3(.088,.13,.088))
 		bottle.visible=false

@@ -1,4 +1,5 @@
 extends Node3D
+const Forged=preload("res://scripts/forged.gd")
 const BOLD = preload("res://assets/fonts/BarlowCondensed-Bold.ttf")
 const MONO = preload("res://assets/fonts/IBMPlexMono-Medium.ttf")
 const DECAY = preload("res://assets/decay.gdshader")
@@ -93,6 +94,10 @@ func _materials():
 		m.emission = d[1]
 		m.emission_energy_multiplier = d[2]
 		paint[d[0]] = m
+	var fabric:=ShaderMaterial.new()
+	fabric.shader=preload("res://assets/selvage.gdshader")
+	fabric.set_shader_parameter("flecks",FIELD)
+	paint["selvage"]=fabric
 	var cube := BoxMesh.new()
 	var tube := CylinderMesh.new()
 	tube.top_radius=.5
@@ -211,19 +216,28 @@ func _furnace():
 	for s in [-1,1]: pipe(Vector3(1.63*s,1.62,-1.8),.28,3.24,"rust")
 	flickers.append([light(Vector3(0,1.5,-1.36),Color("ff510d"),1.88,3.95),1.9,rng.randf()*120])
 
+func casting(key:String,material:String,pos:Vector3,size:=Vector3.ONE,rot:=Vector3.ZERO):
+	if not units.has(key):units[key]=Forged.mesh(key)
+	batch(key,material,pos,size,rot)
+
+func sculpt(parent:Node3D,key:String,p:Vector3,material:="selvage",size:=Vector3.ONE,rot:=Vector3.ZERO)->MeshInstance3D:
+	if not units.has(key):units[key]=Forged.mesh(key)
+	var item:=shape(parent,key,material,p,size,rot)
+	item.visibility_range_end=39.
+	return item
+
+func suspended(parent:Node3D,at:Vector3,length:=2.5,variant:=0,yaw:=0.)->Node3D:
+	var pivot:=group(parent,at,yaw)
+	var size:=minf(length/2.5,1.04)
+	var drop:=length-2.15*size
+	var links:=maxi(1,roundi(drop/.324))*6
+	var link_length:=.054*links+.018
+	sculpt(pivot,"chain"+str(links),Vector3.ZERO,"selvage",Vector3(1.,drop/link_length,1.))
+	sculpt(pivot,"parcel"+str(posmod(variant,3)),Vector3.DOWN*drop,"selvage",Vector3.ONE*size)
+	return pivot
+
 func _hang():
-	var hook:=group(self,root*Vector3(0,3.38,-1.61),root.basis.get_euler().y)
-	hanging.append(hook)
-	for j in 7:
-		shape(hook,"t","rust",Vector3(0,-.071*j,0),Vector3(.034,.12,.034))
-	shape(hook,"s","rubber",Vector3(0,-1.33,0),Vector3(.57,1.63,.37))
-	shape(hook,"s","cloth",Vector3(0,-.69,0),Vector3(.29,.41,.26))
-	shape(hook,"s","cloth",Vector3(.03,-1.98,.02),Vector3(.37,.99,.31))
-	for j in 10:
-		var y:float=-.89-j*.153
-		shape(hook,"b","cloth" if j%4 else "red",Vector3(.01,y,.04),Vector3(.58-(j*.019),.132,.32),Vector3(.07,.08,sin(j*.7)*.23))
-	for i in 2:
-		shape(hook,"s","skin",Vector3(-.074+.15*i,-2.46,.104),Vector3(.106,.29,.187),Vector3(-.26,0,0))
+	hanging.append(suspended(self,root*Vector3(0,3.38,-1.61),2.6,hanging.size(),root.basis.get_euler().y))
 
 func _racks():
 	for j in 4:
@@ -242,5 +256,9 @@ func _pipes():
 		pipe(Vector3(x,1.6,-1.78),.39,3.2,"rust" if j%2==0 else "steel")
 		for y in [.21,1.25,2.94]:
 			pipe(Vector3(x,y,-1.78),.49,.12,"brass")
+	for j in [1,4]:
+		var p:=Vector3(-1.52+j*.59,1.64,-1.429)
+		pipe(p,.168,.63,"brass",2)
+		casting("wheel","selvage",p+Vector3.BACK*.326,Vector3.ONE*.58,Vector3(0,0,j*.9))
 	pipe(Vector3(0,2.61,-1.56),.083,3.21,"cold",1)
 	light(Vector3(0,2.54,-1.22),Color("68c6fc"),1.71,4.2)

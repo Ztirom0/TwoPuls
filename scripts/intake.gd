@@ -74,6 +74,7 @@ func _ready():
 		m.set_shader_parameter("undercoat",Color(a[1]))
 		m.set_shader_parameter("flecks",FIELD)
 		paint[a[0]]=m
+	for key in ["cushion","pool","shade","jacket","boot"]:units[key]=Forged.mesh(key)
 	var torus:=TorusMesh.new()
 	torus.outer_radius=.5
 	torus.inner_radius=.37
@@ -434,7 +435,7 @@ func _pipe_rack(x:float,z:float,angle:float):
 			pipe(Vector3(u,y,.16),.39,.12,"steel")
 		if j%2==1:
 			pipe(Vector3(u,1.43,.48),.082,.52,"brass",2)
-			batch("hoop","wine",Vector3(u,1.43,.75),Vector3.ONE*.48,Vector3(PI/2,0,0))
+			casting("wheel","selvage",Vector3(u,1.43,.75),Vector3.ONE*.48,Vector3(0,0,.46*j))
 	root=Transform3D.IDENTITY
 	_prop(x,z,1.38,3.3)
 
@@ -474,8 +475,10 @@ func _book(x:float,z:float):
 func _worklight(x:float,z:float)->OmniLight3D:
 	pipe(Vector3(x,.89,z),.39,.044,"rubber")
 	pipe(Vector3(x,1.21,z),.059,.61,"brass")
-	box(Vector3(x,1.485,z+.19),Vector3(.39,.17,.48),"enamel")
-	box(Vector3(x,1.391,z+.19),Vector3(.33,.041,.37),"dim")
+	batch("shade","selvage",Vector3(x,1.391,z+.221),Vector3.ONE)
+	pipe(Vector3(x,1.386,z+.22),.339,.029,"dim")
+	pipe(Vector3(x,.948,z),.18,.086,"brass")
+	pipe(Vector3(x,1.31,z),.094,.056,"steel")
 	return light(Vector3(x,1.28,z+.21),Color("ffbc6f"),1.65,2.61)
 
 func _paper(x:float,z:float,w:float,d:float,count:int):
@@ -529,9 +532,9 @@ func _hall():
 	for j in 49:
 		var u:=float(j)*.021
 		var p:=Vector3(1.27*sin(u*6.28),.012,-12.1-9.83*u)
-		batch("s","stain",p,Vector3(.18+rng.randf()*.37,.013,.38))
+		batch("pool","stain",p,Vector3(.18+rng.randf()*.37,.013,.38))
 		for n in 3:
-			batch("s","dried",p+Vector3(rng.randf_range(-.7,.7),.002,rng.randf_range(-.52,.52)),Vector3(.063,.009,.094))
+			batch("pool","dried",p+Vector3(rng.randf_range(-.7,.7),.002,rng.randf_range(-.52,.52)),Vector3(.063,.009,.094))
 	_sign(Vector3(0,2.03,1.801),"WERK   07",PI,4.4)
 
 func _shelf(x:float,z:float,qty:int):
@@ -569,7 +572,7 @@ func _office():
 	for j in 27:batch("hoop","rubber",Vector3(10.21+.0139*j,.902+.011*sin(j*.5),-20.12+.05*cos(j*.32)),Vector3.ONE*.043,Vector3(0,0,1.27))
 	points[PHONE]=Vector3(10.,1.12,-20.)
 	# Old CRT and tape cartridges.
-	box(Vector3(11.,1.18,-20.06),Vector3(.664,.622,.682),"ivory")
+	casting("case","ivory",Vector3(11.,1.18,-20.06),Vector3(.664,.622,.682))
 	box(Vector3(11.,1.22,-19.704),Vector3(.541,.409,.046),"rubber")
 	box(Vector3(11.,1.22,-19.675),Vector3(.441,.338,.026),"dark")
 	box(Vector3(11.16,.986,-19.707),Vector3(.05,.025,.048),"safe")
@@ -586,8 +589,8 @@ func _office():
 func _bed(x:float,z:float,number:int):
 	_prop(x,z,1.14,2.41)
 	box(Vector3(x,.624,z),Vector3(1.13,.13,2.38),"steel")
-	box(Vector3(x,.805,z),Vector3(1.06,.22,2.32),"chalk")
-	box(Vector3(x,.934,z-.87),Vector3(.88,.16,.41),"cloth",Vector3(.15,0,0))
+	batch("cushion","chalk",Vector3(x,.811,z),Vector3(1.077,.255,2.32))
+	batch("cushion","cloth",Vector3(x,.971,z-.87),Vector3(.92,.217,.541),Vector3(.15,-.12,0))
 	for a in [-1,1]:
 		for s in [-1,1]:
 			var p:=Vector3(x+.528*s,.61,z+1.141*a)
@@ -598,17 +601,16 @@ func _bed(x:float,z:float,number:int):
 		for j in 9:pipe(Vector3(x+.11*(j-4),.894,z+a*1.142),.036,.49,"steel")
 	box(Vector3(x,1.016,z+1.18),Vector3(.471,.241,.046),"blue")
 	label(Vector3(x,1.027,z+1.218),"%02d"%number,.176,PAPER)
-	for j in 8:
-		box(Vector3(x,.916,z+.155*j-.32),Vector3(1.11,.09,.16),"drape",Vector3(.155*sin(j*2.7),.018,.03*cos(j*.4)))
+	casting("sheet","drape",Vector3(x,.926,z+.16))
 	# Glass infusion bottle, adjustable stand, tubing and roller valve.
 	var stand:=Vector3(x+.762,0,z-.53)
 	pipe(stand+Vector3.UP*1.07,.043,2.146,"steel")
 	pipe(stand+Vector3.UP*.56,.059,1.09,"ivory")
 	pipe(stand+Vector3.UP*.056,.457,.069,"steel")
 	pipe(stand+Vector3.UP*2.11,.04,.47,"brass",1)
-	pipe(stand+Vector3(.208,1.891,0),.171,.364,"ivory")
+	casting("glass","ivory",stand+Vector3(.208,1.891,0),Vector3(.171,.401,.171),Vector3(PI,0,0))
 	pipe(stand+Vector3(.208,1.903,0),.174,.054,"wine")
-	pipe(stand+Vector3(.208,1.671,0),.059,.091,"rubber")
+	pipe(stand+Vector3(.208,1.691,0),.069,.063,"rubber")
 	pipe(stand+Vector3(.208,1.174,0),.013,.931,"rust")
 	pipe(stand+Vector3(.208,1.28,0),.045,.092,"blue")
 	_prop(stand.x,stand.z,.29,.34)
@@ -631,25 +633,8 @@ func _ward():
 	# Behind the second bed the missing patient's silhouette will be gone
 	# when the corridor phone starts ringing.
 	patient=group(self,Vector3(-6.95,0,-22.41))
-	shape(patient,"s","rubber",Vector3(0,1.18,0),Vector3(.51,1.05,.29))
-	shape(patient,"s","dark",Vector3(.073,1.79,-.062),Vector3(.26,.36,.25),Vector3(.15,0,-.52))
-	for s in [-1,1]:
-		shape(patient,"t","dark",Vector3(.134*s,.46,0),Vector3(.159,.91,.168))
-		shape(patient,"s","rubber",Vector3(.287*s,1.11,.03),Vector3(.12,.84,.121),Vector3(-.2,.0,.163*s))
-	# Frayed hospital gown, hanging chin and open fingers in the backlight.
-	shape(patient,"s","rubber",Vector3(.139,1.709,.012),Vector3(.188,.248,.18),Vector3(.11,.18,-.34))
-	shape(patient,"t","dark",Vector3(.025,1.563,0),Vector3(.175,.255,.165))
-	shape(patient,"s","dark",Vector3(0,1.419,0),Vector3(.627,.258,.313),Vector3(.0,.13,-.11))
-	for j in 17:
-		var a:=j*TAU/17.
-		var p:=Vector3(.212*sin(a),1.049+.02*sin(a*3.),.148*cos(a))
-		shape(patient,"s","dark",p,Vector3(.146,.921+.116*sin(a*5.),.098),Vector3(-.14*cos(a),0,.153*sin(a)))
-	for s in [-1,1]:
-		var h:=Vector3(.364*s,.647,.113)
-		shape(patient,"s","dark",h,Vector3(.097,.205,.117),Vector3(-.15,.0,.13*s))
-		for j in 4:
-			shape(patient,"t","dark",h+Vector3(.011*s,-.136,-.04+.026*j),Vector3(.018,.165+.042*cos(j*2.7),.018),Vector3(.11*j,.0,-.165*s))
-		shape(patient,"s","dark",Vector3(.126*s,.088,.079),Vector3(.167,.174,.311))
+	sculpt(patient,"figure0",Vector3.ZERO)
+	sculpt(patient,"cowl",Vector3(.022,1.56,0),"selvage",Vector3.ONE,Vector3(.33,-.22,-.59))
 	light(Vector3(-6.83,1.43,-22.72),Color("ff6437"),1.58,2.73)
 	# Track and pleated screen between the two beds.
 	curtain=group(self,Vector3(-6.32,0,-22.68))
@@ -661,13 +646,17 @@ func _ward():
 	_prop(-6.32,-21.37,.18,2.77)
 	_table(-7.74,-19.53,1.93,.78)
 	var at:=Vector3(-7.96,.944,-19.42)
-	box(at,Vector3(.81,.125,.51),"cloth",Vector3(0.,-.068,0.))
+	batch("cushion","cloth",at,Vector3(.88,.183,.612),Vector3(0.,-.068,0.))
 	for s in [-1,1]:
-		batch("s","enamel",at+Vector3(s*.492,.053,-.037),Vector3(.261,.18,.654),Vector3(.015,.39*s,.0))
+		casting("fold","selvage",at+Vector3(s*.492,.053,-.037),Vector3.ONE,Vector3(PI/2,.39*s,.0))
 	lid=group(self,at+Vector3(0,.098,-.237))
-	shape(lid,"b","enamel",Vector3(0,.0,.223),Vector3(.83,.059,.461))
+	shape(lid,"cushion","cloth",Vector3(0,.0,.223),Vector3(.83,.059,.461))
 	shape(lid,"b","chalk",Vector3(.106,.03,.254),Vector3(.279,.021,.132),Vector3(0,-.1,0))
-	personal_key=group(self,at+Vector3(.014,.081,.036),-.15)
+	var patch:=label(Vector3(.106,.044,.254),"R. KERN",.049,Color("28241e"),lid)
+	patch.rotation=Vector3(-PI/2,-.1,0)
+	for j in 8:
+		shape(lid,"t","brass",Vector3(-.263,.024,.072+j*.042),Vector3(.024,.012,.024))
+	personal_key=group(self,at+Vector3(.014,.093,.036),-.15)
 	shape(personal_key,"hoop","brass",Vector3.ZERO,Vector3.ONE*.157)
 	shape(personal_key,"b","brass",Vector3(.139,0,0),Vector3(.169,.032,.026))
 	shape(personal_key,"b","brass",Vector3(.207,0,.026),Vector3(.039,.032,.059))
@@ -681,12 +670,12 @@ func _ward():
 	_worklight(-13.08,-16.29)
 	for j in 9:
 		var p:=Vector3(-12.91+j*.181,.981,-16.25+rng.randf_range(-.14,.11))
-		pipe(p,.104,.219,"wine")
+		casting("glass","wine",p+Vector3.UP*.047,Vector3(.108,.305,.108))
 		pipe(p,.108,.107,"chalk")
-		pipe(p+Vector3.UP*.139,.083,.061,"steel")
+		pipe(p+Vector3.UP*.189,.05,.042,"steel")
 	_paper(-10.93,-16.57,1.49,2.02,16)
 	for i in 56:
-		batch("s","stain",Vector3(-8.43+rng.randf_range(-.42,.39),.997,-20.71+rng.randf_range(-.41,.4)),Vector3(.112,.044,.182))
+		batch("pool","stain",Vector3(-8.43+rng.randf_range(-.42,.39),.997,-20.71+rng.randf_range(-.41,.4)),Vector3(.112,.044,.182))
 
 func _locker(x:float,n:int):
 	var at:=Vector3(x,0,-7.411)
@@ -700,6 +689,10 @@ func _locker(x:float,n:int):
 		shape(pass_card,"b","wine",Vector3(0,.051,.021),Vector3(.232,.044,.011))
 		shape(pass_card,"b","dark",Vector3(-.059,-.014,.024),Vector3(.073,.084,.013))
 		for s in [-1,1]:shape(pass_card,"b","rust",Vector3(s*.067,.18,0),Vector3(.022,.289,.021),Vector3(0,0,-s*.18))
+		label(Vector3(.0,.051,.029),"WERK 07",.032,PAPER,pass_card)
+		label(Vector3(.047,.009,.03),"KERN",.024,Color("161617"),pass_card)
+		for j in 13:
+			shape(pass_card,"b","dark",Vector3(.005+.008*j,-.051,.019),Vector3(.003 if j%3 else .007,.021,.005))
 		indicator=shape(pass_card,"b","dim",Vector3(.057,-.021,.024),Vector3(.107,.017,.024))
 		points[BADGE]=at+Vector3(0,1.455,.2)
 		points[LOCKER]=at+Vector3(0,1.42,.45)
@@ -735,13 +728,12 @@ func _changing_room():
 		var p:=Vector3(-4.2-k*1.14,2.04,1.54)
 		pipe(p,.059,.434,"brass",2)
 		if k in [0,2,5,6]:
-			batch("s","cloth",p-Vector3.UP*.643,Vector3(.57,1.24,.251))
+			batch("jacket","selvage",p,Vector3.ONE,Vector3(0,PI,.048*sin(k)))
 			for s in [-1,1]:
-				batch("s","enamel",p+Vector3(.27*s,-.584,0),Vector3(.175,.976,.159),Vector3(.17,0,.12*s))
-				pipe(p+Vector3(s*.142,-1.678,.326),.21,.38,"rubber")
+				batch("boot","selvage",Vector3(p.x+s*.142,.011,p.z),Vector3.ONE,Vector3(0,PI+.26*s,0))
 	for j in 15:
 		var u:=float(j)/15.
-		batch("s","stain",Vector3(-6.4+u*3.1,-.002,-6.29+u*2.4+.12*sin(j*3.)),Vector3(.105,.023,.276),Vector3(0,.84,0))
+		batch("pool","stain",Vector3(-6.4+u*3.1,-.002,-6.29+u*2.4+.12*sin(j*3.)),Vector3(.105,.023,.276),Vector3(0,.84,0))
 
 func _canteen():
 	_tubes(7.68,-3.35,3.7,Color("bdd9cb"),2.45)
@@ -782,11 +774,10 @@ func _docks():
 			var p:=Vector3(s*(6.26+k*5.44),2.1,-26.619)
 			pipe(p,3.81,.272,"rubber",2)
 			batch("hoop","rust",p+Vector3.BACK*.179,Vector3.ONE*3.65,Vector3(PI/2,0,0))
+			batch("hoop","steel",p+Vector3.BACK*.633,Vector3(3.646,.466,3.646),Vector3(PI/2,0,0))
 			var fan:=group(self,p+Vector3.BACK*.211)
 			rotors.append(fan)
-			for j in 8:
-				var a:=j*PI*.25
-				shape(fan,"b","enamel",Vector3(.887*sin(a),.887*cos(a),0),Vector3(.344,1.424,.049),Vector3(.0,.52,-a))
+			sculpt(fan,"rotor",Vector3.ZERO,"enamel",Vector3.ONE*3.59)
 			pipe(p+Vector3.BACK*.288,.341,.272,"brass",2)
 			for j in range(-10,11):
 				var u:=j*.161

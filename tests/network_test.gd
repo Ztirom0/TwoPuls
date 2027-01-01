@@ -9,6 +9,7 @@ var called:=false
 var peer_finished:=false
 var peer_rowed:=false
 var saw_fork:=false
+var saw_conflict:=false
 var observed:=-1
 var saw_sprint:=false
 var last_action:=-1.
@@ -29,6 +30,7 @@ func run():
 	g._change("lobby")
 	g.net.received.connect(func(packet):
 		if packet[0]=="validated":peer_finished=true
+		if packet[0]=="conflict" and packet[1]==g.round_id:saw_conflict=true
 		if packet[0]=="observed" and packet[1]==g.round_id:observed=g.deck
 		if packet[0]=="fork" and packet[1]==g.round_id:saw_fork=true
 		if packet[0]=="rowed" and packet[1]==g.round_id:peer_rowed=true)
@@ -82,7 +84,7 @@ func _process(dt):
 					click(1)
 					advance()
 			4:
-				if g.pact.state==3 and g.jumps==0 and not g.sliding:
+				if saw_conflict and g.pact.state==3 and g.jumps==0 and not g.sliding:
 					key(KEY_SPACE)
 					advance()
 			5:
@@ -115,7 +117,12 @@ func _process(dt):
 					g._launch(1)
 					step=86
 			86:
-				if g.sent_ready:
+				if g.sent_ready and g.runner==1:
+					if g.pos.z> -1.12:
+						g.pitch=-.51
+						g.yaw=0.
+						return false
+					if not g.sprinting and g.pos.z> -4.:return false
 					g.pos=Vector3(-.86,0,-5.24)
 					if g.pact.state==1 and g.pact.votes[1]==1 and g._focus()==g.world.LOG:
 						click(1)
@@ -139,12 +146,20 @@ func _process(dt):
 					click(1)
 					advance()
 			83:
-				if peer_rowed and g.world.speed>0.:
+				if peer_rowed and g.world.last_hand==2 and g.world.speed>0.:
 					g.pos=Vector3(14.5,0,-98.1)
 					step=90
 			90:
-				if g.world.phase==g.world.Phase.MOOR and g.pact.state==1 and g.pact.votes[1]==2:click(2)
+				if g.world.phase==g.world.Phase.MOOR:
+					g.yaw=-.839
+					g.pitch=-.119
+					if g.pact.state==1 and g.pact.votes[1]==2:click(2)
 				if observed==7 and g.world.buoy>.2:
+					g._launch(8)
+					g.pos=Vector3(-7.,0.,-12.)
+					step=92
+			92:
+				if observed==8:
 					g._launch(4)
 					step=9
 			9:
@@ -184,7 +199,9 @@ func _process(dt):
 					click(2)
 					advance()
 			3:
-				if g.pact.state==3: advance()
+				if g.pact.state==3:
+					g.net.send(["conflict",g.round_id])
+					advance()
 			4:
 				if g.pact.votes[0]==3 and g.pact.state==1:advance()
 			5:
@@ -208,8 +225,12 @@ func _process(dt):
 					g.net.send(["fork",g.round_id])
 					step=86
 			86:
-				if g.deck==1 and g.room and g.safe and g.last_seq>1 and g.packet_size==59 and g.pos.z< -5.21:
-					g.pitch=-.51
+				if g.deck==1 and g.runner==1 and g.last_seq>1 and g.pos.z> -3.:
+					g.movement=Vector2.UP
+					g.sprint_held=true
+				if g.deck==1 and g.room and g.safe and g.last_seq>1 and g.packet_size==61 and g.pos.z< -5.21 and g.pitch< -.49:
+					g.sprint_held=false
+					g.movement=Vector2.ZERO
 					if g._focus()==g.world.LOG:
 						click(1)
 						step=89
@@ -218,30 +239,31 @@ func _process(dt):
 					g.net.send(["observed",g.round_id])
 					step=87
 			87:
-				if g.deck==5 and g.room and g.last_seq>1 and g.packet_size==54:
+				if g.deck==5 and g.room and g.last_seq>1 and g.packet_size==56:
 					g.net.send(["observed",g.round_id])
 					step=88
 			88:
-				if g.deck==6 and g.room and g.world.current and g.last_seq>1 and g.packet_size==54:
+				if g.deck==6 and g.room and g.world.current and g.last_seq>1 and g.packet_size==56:
 					g.net.send(["observed",g.round_id])
 					step=82
 			82:
-				if g.deck==7 and g.difficulty==0 and g.world.speed==0. and g.pact.state==1 and g.pact.votes[0]==1:
-					click(1)
+				if g.deck==7 and g.difficulty==0 and g.world.strokes.x>0. and g.world.spin<0.:
+					click(2)
 					advance()
 			83:
-				if g.deck==7 and g.world.speed>0. and g.world.last_hand==1:
+				if g.deck==7 and g.world.speed>0. and g.world.last_hand==2 and g.world.strokes.y>0.:
 					g.net.send(["rowed",g.round_id])
 					step=90
 			90:
-				if g.world.phase==g.world.Phase.MOOR:
-					g.yaw=-.839
-					g.pitch=-.119
-				if g.world.phase==g.world.Phase.MOOR and g._focus()==130:
+				if g.world.phase==g.world.Phase.MOOR and g.runner==1 and g.yaw< -.72 and g._focus()==130:
 					click(2)
 					step=91
 			91:
 				if g.deck==7 and g.world.phase==g.world.Phase.FLOOD and g.world.buoy>.2 and g.pos.y>.6:
+					g.net.send(["observed",g.round_id])
+					step=92
+			92:
+				if g.deck==8 and g.runner==0 and g.world.cycle>.18 and not g.safe and g.world.resource>.1:
 					g.net.send(["observed",g.round_id])
 					step=9
 			9:

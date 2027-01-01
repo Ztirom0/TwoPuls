@@ -25,6 +25,10 @@ func run():
 			printerr("Stage failed: ",i)
 			quit(1)
 			return
+		if game.runner!=game.Trip.ORDER.find(i)%2 or game.role_line().is_empty():
+			printerr("Incorrect controls at station ",i)
+			quit(1)
+			return
 		print("OK ",game.level_title())
 	game.command("leave")
 	await process_frame

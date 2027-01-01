@@ -108,7 +108,7 @@ func run():
 	g._launch(1)
 	for i in 900:g._simulate(.033)
 	check(g.safe and not g.active and g.screen=="play","safe during exploration")
-	check(g.room and g.packet_size==59,"intake state sync")
+	check(g.room and g.packet_size==61,"intake state sync")
 	g._press(0,3)
 	g._press(1,3)
 	check(g.jumps==0,"quiet exploration")
@@ -369,20 +369,33 @@ func run():
 	g.movement=Vector2.UP
 	for i in 45:g._simulate(.02)
 	check(not g.sprinting and g.stamina==1. and g.pos.z>.4,"movement alone cannot propel the boat")
-	g._press(0,1)
-	g._press(1,2)
-	check(boat.speed==0. and boat.last_hand==0,"split paddle strokes cancel")
-	g._press(0,1)
+	g._press(0,2)
 	g._press(1,1)
-	check(boat.speed>1.5 and boat.last_hand==1,"first shared stroke")
+	check(boat.speed==0. and boat.spin==0.,"each seat has its own oar")
+	g._press(0,1)
+	check(boat.speed>.9 and boat.spin< -1.5,"port alone starts the turn")
+	var speed:float=boat.speed
+	g._press(0,1)
+	check(boat.speed==speed,"a blade cannot pull again before recovery")
+	g._press(1,2)
+	check(boat.speed>1.8 and is_zero_approx(boat.spin),"matched strokes cancel torque")
 	g.yaw=1.2
 	g.movement=Vector2.RIGHT
 	for i in 32:g._simulate(.02)
 	check(boat.heading< -.54 and g.yaw==1.2,"rudder and lookout can turn opposite ways")
-	var speed:float=boat.speed
-	g._press(0,1)
-	g._press(1,1)
-	check(boat.speed<speed,"repeating a stroke slows the hull")
+	for seat in 2:
+		g._launch(7)
+		var origin:Vector3=g.pos
+		var distance:=0.
+		var turn:=0.
+		for i in 360:
+			if i%40==0:g._press(seat,seat+1)
+			var before:Vector3=g.pos
+			var angle:float=boat.heading
+			g._simulate(.02)
+			distance+=before.distance_to(g.pos)
+			turn+=angle_difference(angle,boat.heading)
+		check(turn*(2*seat-1)>TAU and distance>7. and origin.distance_to(g.pos)<3.,"one-sided rowing circles %d"%seat)
 	g._launch(7)
 	g.pos=Vector3(-16.,0.,-42.)
 	boat.speed=3.9
@@ -431,6 +444,53 @@ func run():
 	check(g.screen=="kill","the wake catches a stationary skiff")
 	g.vitality=hp_before
 	g.difficulty=1
+	g._launch(8)
+	var cold=g.world
+	check(g.safe and g.runner==0 and cold.release<0.,"cold store entry")
+	g.pos=Vector3(-1.1,0.,-47.6)
+	g.yaw=0.
+	check(g._focus()==140,"manual brake within reach")
+	g._press(0,2)
+	g._press(1,1)
+	check(cold.release<0.,"conflict cannot release the brake")
+	g._press(0,2)
+	g._press(1,2)
+	check(cold.release==0. and not cold._clear(Vector3(4.,0.,-52.),true,0.),"brake starts motor before opening")
+	for i in 180:g._simulate(.02)
+	check(cold._clear(Vector3(4.,0.,-52.),true,0.),"moving rack clears the aisle")
+	g._launch(8)
+	g.pos=Vector3(-7.,0.,-.5)
+	g.yaw=0.
+	g.movement=Vector2.UP
+	for i in 190:g._simulate(.02)
+	g.yaw=-PI/2
+	cold.cycle=cold.CUT
+	g._hold(0,true)
+	for i in 23:g._simulate(.02)
+	check(g.active,"single crouch fails during a power cut")
+	g._hold(1,true)
+	for i in 75:g._simulate(.02)
+	check(not g.active and g.screen=="play","quiet footsteps lose the pursuer")
+	g._hold(1,false)
+	for i in 156:
+		g._simulate(.02)
+		if g.screen!="play":break
+	check(g.screen=="kill","uninterrupted noise attracts a fatal attack")
+	for hz in [30,60,120]:
+		g._launch(8)
+		var way:=preload("res://tests/cold_driver.gd").new()
+		for i in 120*hz:
+			way.tick(g,1./hz)
+			g._simulate(1./hz)
+			if g.curtain>0. or g.screen!="play":break
+		check(g.curtain>0. and g.screen=="play" and g.checkpoint_m==121.,"cold route %d Hz"%hz)
+	g._launch(8,121.)
+	check(g.safe and cold.seal==1. and g.runner==0 and not cold.pursuit,"warm refuge checkpoint")
+	g.pos=Vector3(0.,0.,-133.)
+	for i in 240:
+		g._simulate(.02)
+		if g.screen!="play":break
+	check(g.screen=="kill" and cold.pursuit,"stillness cannot stop a full pursuit")
 	g._launch(12)
 	var w=g.world
 	g.pos=Vector3(w.platforms[0][3].position.x,0,-w.platforms[0][1]+.3)
@@ -471,6 +531,23 @@ func run():
 	g.mode="guest"
 	g._input(motion)
 	check(g.yaw!=0 and g.pitch!=0,"guest camera")
+	g.mode="local"
+	g._launch(1)
+	g.mode="host"
+	var angle_before:float=g.yaw
+	g._input(motion)
+	check(g.yaw!=angle_before and g.runner==1,"the host looks at the next station")
+	angle_before=g.yaw
+	g._packet(["look",g.round_id,95,0.,0.])
+	check(g.yaw==angle_before,"the runner cannot steer the camera")
+	g._packet(["move",g.round_id,55,0.,-1.,1])
+	g._packet(["move",g.round_id,54,.9,0.,0])
+	g._packet(["move",g.round_id-1,57,.9,0.,0])
+	check(g.movement==Vector2.UP and g.sprint_held,"stale input ignored")
+	g._expire_movement(.35)
+	check(g.movement==Vector2.ZERO and not g.sprint_held,"lost movement expires")
+	g.mode="local"
+	g._launch(0)
 	g.mode="local"
 	g.pos=g.world.trail(60.)
 	g.layout="pads"

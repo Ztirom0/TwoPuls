@@ -14,6 +14,7 @@ var route:=PackedVector3Array()
 var plan_time:=0.
 var index:=0
 var valve:Node3D
+var needle:MeshInstance3D
 var shutters:Array[Node3D]=[]
 var cold_lamps:Array[OmniLight3D]=[]
 var strips:Array[MeshInstance3D]=[]
@@ -174,18 +175,7 @@ func _lightbox(p:Vector3,angle:float,infected:bool):
 		var v:=Vector3(j-1,0,.17)
 		box(v,Vector3(.91,1.32,.018),"ink")
 		box(v+Vector3(-.25,.56,.022),Vector3(.2,.045,.02),"plate")
-		for k in 11:
-			var y:=.46-.083*k
-			box(v+Vector3(0,y,.024),Vector3(.049,.064,.019),"plate")
-			for s in [-1.,1.]:
-				var r:=.26+.066*sin(k*.35)
-				var pivot:=v+Vector3(0,y,.03)
-				for m in 4:
-					var a:=float(m)*.31
-					var b:=float(m+1)*.31
-					var d:=Vector3(s*r*(sin(b)-sin(a)),.154*(cos(b)-cos(a)),0)
-					box(pivot+d*.5,Vector3(d.length()+.002,.015,.008),"plate",Vector3(0,0,atan2(d.y,d.x)))
-					pivot+=d
+		casting("film","plate",v+Vector3.BACK*.024,Vector3.ONE*.92,Vector3(0,0,.047*(j-1)))
 		if infected and j>0:
 			for k in 12*j:
 				var vec:=Vector3(.19,.0,.04)
@@ -230,7 +220,8 @@ func _lift():
 	sign_board=shape(self,"b","paper",Vector3(0,1.58,-3.82),Vector3(2.49,.94,.05))
 	sign_panel=label(Vector3(0,1.64,-3.78),"Kein Druck\nVentil im Druckraum öffnen",.107,Color("221712"),null,true)
 	box(CALL,Vector3(.29,.64,.15),"steel")
-	iris=shape(self,"s","ruby",CALL+Vector3.BACK*.09,Vector3(.13,.13,.06))
+	pipe(CALL+Vector3.BACK*.086,.181,.052,"brass",2)
+	iris=sculpt(self,"vessel",CALL+Vector3.BACK*.121,"ruby",Vector3(.129,.058,.129),Vector3(PI/2,0,0))
 	label(Vector3(0,1.64,-8.47),"LÜFTUNG    − 3",.39,CYAN)
 	pipe(Vector3(0,3.,-6.),.1,2.54,"cold",1)
 	light(Vector3(0,2.72,-6.),CYAN,2.5,5.)
@@ -252,15 +243,22 @@ func _pump():
 		for j in 4:
 			var u:float=s*(3.25+j*2.28)
 			_solid(u,-70.,1.6,1.6)
-			pipe(Vector3(u,1.62,-70.),1.56,3.2,"teal")
+			casting("vessel","teal",Vector3(u,1.66,-70.),Vector3(1.56,3.37,1.56))
 			for y in [.21,1.3,2.45,3.19]:pipe(Vector3(u,y,-70.),1.59,.089,"rust")
 			pipe(Vector3(u,3.45,-70.),.38,.8,"steel")
 	pipe(Vector3(0,1.3,-63.57),.22,3.1,"rust",1)
 	pipe(WHEEL+Vector3.FORWARD*.19,.19,.54,"steel",2)
 	valve=group(self,WHEEL)
-	shape(valve,"ring","red",Vector3.ZERO,Vector3.ONE*.92,Vector3(PI/2,0,0))
-	for j in 3:shape(valve,"b","red",Vector3.ZERO,Vector3(.82,.049,.048),Vector3(0,0,j*PI/3))
-	shape(valve,"s","brass",Vector3.ZERO,Vector3(.18,.18,.18))
+	sculpt(valve,"wheel",Vector3.ZERO,"selvage",Vector3.ONE*.932)
+	pipe(WHEEL+Vector3(.961,.277,-.176),.061,.554,"brass")
+	var center:=WHEEL+Vector3(.961,.577,-.176)
+	pipe(center,.481,.141,"steel",2)
+	pipe(center+Vector3.BACK*.067,.412,.035,"paper",2)
+	for j in 13:
+		var a:float=(float(j)-6.)*.384
+		box(center+Vector3(.164*sin(a),.164*cos(a),.09),Vector3(.013,.039,.01),"wine" if j>=9 else "dark",Vector3(0,0,-a))
+	needle=shape(self,"b","wine",center+Vector3.BACK*.104,Vector3(.019,.163,.012))
+	pipe(center+Vector3.BACK*.106,.048,.019,"brass",2)
 	label(Vector3(0,.52,-63.71),"AUFZUG   /   8 bar",.138,MILK)
 	light(Vector3(.72,2.95,-62.36),MILK,2.32,6.)
 	reflected=light(Vector3.ZERO,CYAN,0.,2.1,self)
@@ -402,6 +400,9 @@ func read_state(p:Array):
 
 func display(g):
 	valve.rotation.z=-pressure*TAU
+	var angle:=lerpf(1.94,-1.28,pressure)
+	needle.rotation.z=angle
+	needle.position=WHEEL+Vector3(.961-.071*sin(angle),.577+.071*cos(angle),-.072)
 	for i in 2:shutters[i].position.x=(2*i-1)*(.66+pressure*1.28)
 	iris.material_override=paint.safe if current else paint.ruby
 	sign_board.visible=pressure<.03

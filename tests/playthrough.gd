@@ -12,7 +12,8 @@ var drivers:={
 	1:preload("res://tests/intake_driver.gd").new(),
 	5:preload("res://tests/manhunt_driver.gd").new(),
 	6:preload("res://tests/darkroom_driver.gd").new(),
-	7:preload("res://tests/pump_driver.gd").new()
+	7:preload("res://tests/pump_driver.gd").new(),
+	8:preload("res://tests/cold_driver.gd").new()
 }
 
 func _initialize():call_deferred("go")

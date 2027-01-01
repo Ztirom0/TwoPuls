@@ -7,17 +7,20 @@ const BELL:=Vector3(15.16,1.155,-102.69)
 const CROSSINGS:=[-14.,-41.,-71.]
 const RED_START:=1.4
 const RED_END:=4.85
-const BOW:=1.16
+const BOW:=1.58
 const SIDE:=.79
-const TOP:=3.95
+const TOP:=4.68
 const STROKE:=.76
 var heading:=0.
 var desired_heading:=0.
 var fin_side:=1.
+var strike_side:=1.
 var rudder:=0.
 var speed:=0.
 var last_hand:=0
-var stroke:=0.
+var strokes:=Vector2.ZERO
+var spin:=0.
+var drift:=0.
 var phase:=Phase.INTAKE
 var clock:=0.
 var crossing:=0
@@ -41,6 +44,16 @@ func _ready():
 	shape(bell,"t","brass",Vector3(0,5.,0),Vector3(.034,9.76,.034))
 	shape(bell,"ring","brass",Vector3.ZERO,Vector3(.38,.48,.38),Vector3(PI/2,0,0))
 	shape(bell,"t","aqua",Vector3(0,.35,0),Vector3(.075,.24,.075))
+	for y in [.236,.473]:
+		shape(bell,"t","lead",Vector3(0,y,0),Vector3(.107,.043,.107))
+		shape(bell,"t","brass",Vector3(0,y+.021,0),Vector3(.094,.012,.094))
+	for j in 17:
+		var theta:=(j-8.)*.071
+		var point:=Vector3(.168*sin(theta),-.168*cos(theta),0.)
+		shape(bell,"t","strap" if j%3 else "tread",point,Vector3(.046,.014,.046),Vector3(0.,0.,PI*.5+theta))
+	for j in 7:
+		var point:=Vector3(.049*cos(j*TAU/7.),.354,.049*sin(j*TAU/7.))
+		shape(bell,"t","steel",point,Vector3(.007,.231,.007))
 	shape(bell,"b","green",Vector3(0,.82,0),Vector3(.68,.24,.09))
 	label(Vector3(0,.82,.06),"FLUTEN",.098,SALT,bell)
 
@@ -51,10 +64,13 @@ func begin(g,spawn:float):
 	heading=0.
 	desired_heading=0.
 	fin_side=1.
+	strike_side=1.
 	rudder=0.
 	speed=0.
 	last_hand=0
-	stroke=0.
+	strokes=Vector2.ZERO
+	spin=0.
+	drift=0.
 	crossing=0
 	warning=0.
 	red_alert=false
@@ -83,7 +99,7 @@ func begin(g,spawn:float):
 	display(g)
 
 func state()->Array:
-	return [phase,clock,heading,rudder,speed,last_hand,stroke,warning,int(caught),impact,buoy,wake,fin.x,fin.z,keel,tilt]
+	return [phase,clock,heading,rudder,speed,last_hand,strokes.x,warning,int(caught),impact,buoy,wake,fin.x,fin.z,keel,tilt,strokes.y,spin,drift]
 
 func read_state(p:Array):
 	phase=int(p[0])
@@ -92,7 +108,9 @@ func read_state(p:Array):
 	rudder=p[3]
 	speed=p[4]
 	last_hand=int(p[5])
-	stroke=p[6]
+	strokes=Vector2(p[6],p[16])
+	spin=p[17]
+	drift=p[18]
 	warning=p[7]
 	caught=bool(p[8])
 	impact=p[9]
@@ -107,7 +125,7 @@ func target(g)->int:
 	if phase==Phase.MOOR:
 		if clock>1. and g.pos.distance_to(BELL)<1.86 and g._looking(BELL,.36):return 130
 		return 0
-	if phase==Phase.FLOOD or stroke>.32:return 0
+	if phase==Phase.FLOOD:return 0
 	return 10
 
 func hand(_g)->int:return 2
@@ -123,18 +141,24 @@ func act(g,key:int):
 		clock=0.
 		g._event(64)
 		return
-	if phase==Phase.FLOOD or stroke>.32:return
-	var alternate:=key!=last_hand
-	stroke=STROKE
-	last_hand=key
-	speed=minf(TOP,speed+1.66) if alternate else maxf(.53,speed-.67)
-	rudder=clampf(rudder+(1. if key==2 else -1.)*(.06 if alternate else .38),-1.6,1.6)
-	g._event(61 if key==1 else 62)
+
+# Player identity fixes the side. The two strokes can overlap, be offset,
+# or be completely out of phase. A recovering blade only blocks its own seat.
+func row(g,id:int)->bool:
+	if id not in [0,1] or phase in [Phase.MOOR,Phase.FLOOD] or strokes[id]>0.:return false
+	strokes[id]=STROKE
+	last_hand=id+1
+	speed=minf(TOP,speed+.96)
+	# Port acceleration turns the bow to starboard (negative Godot yaw).
+	spin+=-1.66 if id==0 else 1.66
+	g._event(61+id)
 	if red_alert and not caught:
 		caught=true
+		strike_side=1. if (fin-g.pos).dot(Vector3.RIGHT.rotated(Vector3.UP,heading))>=0. else -1.
 		warning=minf(warning,RED_END-1.12)
 		impact=1.03
 		g._event(63)
+	return true
 
 func _depth(pos:Vector3)->float:
 	if pos.z>INLET:return 0.
@@ -148,7 +172,7 @@ func _clearance(p:Vector3)->bool:
 
 func _fits(p:Vector3)->bool:
 	if p.x< -22.69 or p.x>22.69 or p.z>6.36:return false
-	if p.z> -3.49 and p.z<=6.36 and absf(p.x)>1.35:return false
+	if p.z> -3.49 and p.z<=6.36 and absf(p.x)>4.29:return false
 	if p.z<INLET+.8 and p.z>OUTLET-.8:
 		if p.x<10.35 or p.x>18.65:return false
 	if phase>=Phase.RELEASE and p.z>INLET-1.9:return false
@@ -161,21 +185,35 @@ func _can_move(p:Vector3,low:bool)->bool:
 	return _fits(p) and _fits(p+v*BOW) and _fits(p-v*.62) and (low or _clearance(p))
 
 func _steer(g,dt:float):
-	var before:=heading
-	rudder=move_toward(rudder,-g.movement.x*1.63,dt*6.66)
-	heading=wrapf(heading+rudder*dt,-PI,PI)
-	if not _can_move(g.pos,true):heading=before
+	# Resolve angular and lateral momentum in the hull's moving frame. The
+	# helm changes heading but cannot cancel a one-sided stroke instantly.
 	var braking:bool=g.movement.y>.21
+	var trim:float=clampf(-g.movement.y,0.,1.)
+	rudder=move_toward(rudder,-g.movement.x*1.56,dt*7.48)
+	var drag:=4.6 if braking else 1.79
+	var decay:=exp(-dt*drag)
+	var turn:=rudder*dt+spin*(1.-decay)/drag
+	spin*=decay
+	var before:=heading
+	heading=wrapf(heading+turn,-PI,PI)
+	if not _can_move(g.pos,true):
+		heading=before
+		spin*=.65
+		turn=0.
+	var old_speed:=speed
+	speed=speed*cos(turn)-drift*sin(turn)
+	drift=(drift*cos(turn)+old_speed*sin(turn))*exp(-dt*(6.6 if braking else 3.78))
 	if braking:
-		speed=move_toward(speed,-1.34,dt*3.15)
+		speed=move_toward(speed,-1.12,dt*(5.48 if speed>0. else 1.27))
 	else:
-		speed=move_toward(speed,0.,dt*(.49 if speed>0 else 2.8))
+		var resistance:=.31+.12*absf(speed)+.042*speed*speed
+		speed=move_toward(speed,0.,dt*(resistance if speed>0. else 1.77))
 	var current:=Vector3.ZERO
 	if g.pos.z< -9. and g.pos.z> -82.:
 		current=Vector3(.44*sin(g.pos.z*.19+g.age*.21),0,-.238)
 	elif g.pos.z< -119. and g.pos.z> -214.:
 		current=Vector3(.43*sin(g.pos.z*.17),0,-.36)
-	var v:=Vector3.FORWARD.rotated(Vector3.UP,heading)*speed*(1.09 if g.movement.y< -.3 else 1.)
+	var v:=Vector3(drift,0.,-speed*(1.+trim*.082)).rotated(Vector3.UP,heading)
 	var delta:Vector3=(v+current)*dt
 	var trapped:=not _clearance(g.pos)
 	if trapped and not g.sliding:
@@ -192,6 +230,7 @@ func _steer(g,dt:float):
 		obstruction=1.25
 		g._event(66)
 		speed*=.33
+		drift*=.28
 	g.ducked=g.sliding or not _clearance(g.pos)
 
 func _lurker(g,dt:float):
@@ -212,7 +251,12 @@ func _lurker(g,dt:float):
 	g.threat=.31*wake
 	if impact>0:
 		impact-=dt
-		fin=fin.lerp(g.pos,smoothstep(.0,1.,1.-impact))
+		# The jaws hit the gunwale, never the space inside the boat.
+		var reach:=smoothstep(.0,.68,1.-impact)*(1.-smoothstep(.82,1.,1.-impact))
+		var lunge:Vector3=g.pos+Vector3(2.36*strike_side,0.,-1.11).rotated(Vector3.UP,heading)
+		var aim:Vector3=fin-g.pos
+		aim=aim.lerp(lunge-g.pos,reach)
+		fin=g.pos+aim.normalized()*maxf(2.59,aim.length())
 		g.threat=.61
 		if impact<=0.:
 			g._event(68)
@@ -240,6 +284,9 @@ func _dock(g):
 	wake=0.
 	speed=0.
 	rudder=0.
+	spin=0.
+	drift=0.
+	strokes=Vector2.ZERO
 	g._event(66)
 
 func _flood(g,dt:float):
@@ -304,15 +351,18 @@ func _hunt(g,dt:float):
 func advance(g,dt:float):
 	clock+=dt
 	obstruction=maxf(0.,obstruction-dt)
-	stroke=maxf(0.,stroke-dt)
+	strokes.x=maxf(0.,strokes.x-dt)
+	strokes.y=maxf(0.,strokes.y-dt)
 	if phase in [Phase.MOOR,Phase.FLOOD]:
 		g.ducked=false
 		_flood(g,dt)
 	else:_steer(g,dt)
 	g.pos.y=_depth(g.pos)
 	g.eye_height=move_toward(g.eye_height,.895 if g.ducked else 1.26,dt*4.6)
-	keel=.03*sin(g.age*2.87)+.024*sin(g.age*1.79)+.035*sin(stroke*4.13)
-	tilt=.023*sin(g.age*1.72)-rudder*speed*.006+(1 if last_hand==1 else -1)*.031*sin(stroke*4.13)
+	var port:=sin(PI*strokes.x/STROKE)
+	var starboard:=sin(PI*strokes.y/STROKE)
+	keel=.026*sin(g.age*2.87)+.019*sin(g.age*1.79)+.018*(port+starboard)
+	tilt=.019*sin(g.age*1.72)-(rudder+spin)*speed*.006+.036*(port-starboard)
 	g.walk_rate=0.
 	if phase==Phase.INTAKE:
 		_lurker(g,dt)
@@ -329,24 +379,34 @@ func display(g):
 	craft.rotation=Vector3(.014*sin(g.age*1.83),heading,tilt)
 	for i in 2:
 		var s:=float(2*i-1)
-		var u:=1.-stroke/STROKE if last_hand==i+1 else 1.
+		var u:=1.-strokes[i]/STROKE
 		var pull:=sin(u*PI)
-		paddles[i].rotation=Vector3(.0,s*(.16+.44*sin(TAU*u)), -s*(.23+.324*pull))
+		var dip:=smoothstep(.055,.277,u)*(1.-smoothstep(.635,.887,u))
+		var sweep:=.077+.49*sin(TAU*u)
+		paddles[i].rotation=Vector3(.0,s*sweep,-s*(.205+.306*dip+.062*pull))
+		blades[i].rotation.x=-s*(.06+1.14*dip)
+		var waterline:Vector3=paddles[i].global_transform*Vector3(1.48*s,0.,0.)
+		splashes[i].emitting=waterline.y<g.pos.y+.09 and dip>.25
+		splashes[i].position=Vector3(waterline.x,g.pos.y+.037,waterline.z)
 		var glove=g.actors.hands[i]
 		var grip:Transform3D=paddles[i].global_transform
 		grip.origin=grip*Vector3(-.442*s,0.,0.)
-		elbows[i].position.z=clampf(craft.to_local(grip.origin).z+.56,-.27,.086)
+		grip.basis=grip.basis.rotated(grip.basis.x,.096-.163*pull)
+		elbows[i].position.z=clampf(craft.to_local(grip.origin).z+.601,-.21,.171)
+		elbows[i].position.x=(.269+.062*pull)*s
+		elbows[i].position.y=.659+.081*dip
 		if i==1 and phase==Phase.FLOOD and clock<.97:
 			var reach:=smoothstep(.0,.32,clock)*(1.-smoothstep(.61,.97,clock))
 			var tug:=smoothstep(.29,.54,clock)
-			var hook:=Transform3D(Basis.from_euler(Vector3(.29,-.73,-.31)),BELL-Vector3.UP*(.122+.212*tug))
+			var hook:=Transform3D(Basis.from_euler(Vector3(.21,-.84,-.083)),BELL-Vector3.UP*(.154+.212*tug))
 			grip=grip.interpolate_with(hook,reach)
 			elbows[i].position=elbows[i].position.lerp(Vector3(.369,.831,-.16),reach)
-		else:
-			elbows[i].position.x=.269*s
-			elbows[i].position.y=.652
+
 		glove.grip_oar(grip,elbows[i].global_position)
 	water.position.y=buoy*LIFT
+	for spray in streams:
+		spray.emitting=phase==Phase.FLOOD and clock>1.12 and clock<7.7
+		spray.position.y=buoy*LIFT+.05
 	airlock[0].position.y=8.4*(1. if phase==Phase.INTAKE else 1.-smoothstep(.0,.98,clock) if phase==Phase.MOOR else 0.)
 	airlock[1].position.y=8.34*(1. if phase>=Phase.RELEASE else smoothstep(7.98,10.,clock) if phase==Phase.FLOOD else 0.)
 	bell.visible=phase<=Phase.FLOOD and buoy<.3
@@ -355,21 +415,32 @@ func display(g):
 	watcher.visible=reveal>2.6 and reveal<7.1
 	watcher.position.y=2.61+smoothstep(2.6,4.6,reveal)*.56-smoothstep(5.47,6.51,reveal)*2.71
 	mask.rotation.z=.38-.68*smoothstep(4.54,4.89,reveal)
+	mask.rotation.x=.33-.52*smoothstep(3.9,5.1,reveal)
+	mask.position.z=.044+.11*smoothstep(4.29,4.65,reveal)
+	watcher.position.x=18.74-.051*sin(27.*reveal)*smoothstep(4.5,4.7,reveal)
 	window_glow.light_energy=1.6+.58*sin(22.*reveal) if watcher.visible else .2
 	beacon.visible=phase==Phase.FLOOD
 	beacon.rotation.y=g.age*4.6
 	gate_lamp.material_override=paint.aqua if phase>=Phase.RELEASE else paint.alarm
 	ghost.visible=phase==Phase.INTAKE and wake>.02
-	ghost.position=fin-Vector3.UP*(.46-wake*.334)
-	ghost.rotation.y=heading+PI*.5
+	if ghost.visible:
+		var lunge:=sin(clampf(impact,0.,1.)*PI)
+		ghost.position=fin+Vector3.UP*(-.69+wake*.75+.053*sin(g.age*7.)+.57*lunge)
+		var lateral:float=(fin-g.pos).dot(Vector3.RIGHT.rotated(Vector3.UP,heading))
+		if g.mode=="guest" and warning<1. and absf(lateral)>.1:fin_side=signf(lateral)
+		var crossing_dir:=heading-fin_side*PI*.5
+		var face:Vector3=g.pos-fin
+		var bite:=smoothstep(.0,.49,1.-impact)*(1.-smoothstep(.82,1.,1.-impact))
+		ghost.rotation.y=lerp_angle(crossing_dir+fin_side*.32,atan2(face.x,face.z),bite)+.14*sin(g.age*5.)
+		_swim(g.age,impact)
 	foam_light.position=fin+Vector3.UP*.62
 	foam_light.light_energy=2.14*wake
 	var light_level:=.56+.44*sin(g.age*12.)
 	var lit_now:=1. if red_alert else (.44*light_level if warning>0. and warning<RED_START else 0.)
 	alarm_lamp.light_energy=(2.+1.72*light_level)*lit_now
 	for lens in red_lenses:lens.material_override=paint.alarm if lit_now>.19 else paint.rubber
-	port_lamp.material_override=paint.alarm if red_alert else paint.aqua if last_hand!=1 else paint.rubber
-	starboard_lamp.material_override=paint.alarm if red_alert else paint.aqua if last_hand!=2 else paint.rubber
+	port_lamp.material_override=paint.alarm if red_alert else paint.aqua if strokes.x<.01 else paint.rubber
+	starboard_lamp.material_override=paint.alarm if red_alert else paint.aqua if strokes.y<.01 else paint.rubber
 	gauge.rotation.z=lerpf(1.1,-1.1,clampf(speed/TOP,0.,1.))
 	basin.set_shader_parameter("time_s",g.age)
 	basin.set_shader_parameter("hull",Vector2(g.pos.x,g.pos.z))
@@ -381,9 +452,30 @@ func display(g):
 	basin.set_shader_parameter("alarm",lit_now)
 
 func overlay(ui,g):
-	if g.age<4.2 and phase==Phase.INTAKE:
-		var keys:="A / D   Steuern     ·     L / R   Paddeln"
+	if phase in [Phase.MOOR,Phase.FLOOD] or g.holds!=0 or g.pact.state!=0:return
+	var intro:bool=g.age<6.2 and phase==Phase.INTAKE
+	if intro:
+		var helm:="WASD"
+		var brake:="S"
+		var controls:=["Linksklick / LB","Rechtsklick / RB"]
 		if g.mode=="local":
-			var helm:="Stick" if g.layout in ["pad","pads"] else "A / D"
-			keys=helm+"   Steuern     ·     "+g.local_key(1)+"  /  "+g.local_key(2)+"   Paddeln"
-		ui._prompt(keys,111)
+			controls={"shared":["Q","Rechtsklick"],"twins":["Q","E"],"pad":["LB","Rechtsklick"],"pads":["LB","RB"]}[g.layout]
+			if g.layout in ["shared","twins"]:
+				helm="Pfeile"
+				brake="↓"
+			elif g.layout=="pads":
+				helm="Stick"
+				brake="↓"
+		ui._prompt("P2     "+helm+"   Lenken     ·     "+brake+"   Bremsen",653)
+		for i in 2:
+			var x:=587+266*i
+			ui.rect(x-125,686,250,42,Color(.005,.012,.014,.78))
+			ui.txt(x,713,"P%d   %s   Rudern"%[i+1,controls[i]],19,ui.ORANGE if i==0 else ui.ICE,true,1)
+	# Twin recovery strips mirror the lamps on the bow. Stay quiet in red.
+	for i in 2:
+		var side:=float(i*2-1)
+		var x:=720.+side*14.
+		var w:=123. if intro else 58.
+		var color:=Color(DANGER if red_alert else GREEN,.87 if strokes[i]>.0 or red_alert else .46)
+		ui.line(x,745,x+side*w,745,Color(.005,.012,.014,.86),5.)
+		ui.line(x,745,x+side*w*(1.-strokes[i]/STROKE),745,color,3.)
