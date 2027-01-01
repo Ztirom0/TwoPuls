@@ -147,11 +147,8 @@ func _ready():
 	layer.material=film
 	canvas.add_child(hud)
 	add_child(ambient)
-	ambient.stream=SOUNDS.tunnel
-	ambient.volume_db=-14.
 	ambient.finished.connect(func():
-		if is_inside_tree(): ambient.play())
-	if AudioServer.get_driver_name() != "Dummy": ambient.play()
+		if not leaving and is_inside_tree(): ambient.play())
 	var cfg:=ConfigFile.new()
 	if cfg.load("user://settings.cfg")==OK and not automated:
 		for i in 5: preferences[i]=float(cfg.get_value("game",str(i),preferences[i]))
@@ -173,6 +170,7 @@ func _build(index:int):
 	weapon=Weapon.make(world,cam,true)
 	weapon.visible=false
 	_apply_settings()
+	ambient.stop()
 	ambient.stream=SOUNDS.forest if deck==0 else SOUNDS.tunnel
 	ambient.volume_db=-9 if deck==0 else -14
 	ambient.pitch_scale=[1.,.86,1.14,.67,.91][deck]
