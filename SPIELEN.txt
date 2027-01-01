@@ -1,0 +1,68 @@
+DOPPELPULS
+Ein Horrorspiel für zwei Personen • Windows 64 Bit • Testversion 0.1
+
+ZWEI PCS MIT STEAM
+1. Auf beiden PCs dieselbe ZIP vollständig entpacken und alle Dateien zusammenlassen.
+2. Mit zwei verschiedenen befreundeten Steam-Konten online gehen. Beide starten
+   Doppelpuls.exe. Im Hauptmenü sollte unten „Steam verbunden“ stehen.
+3. Spieler 1 wählt „Steam-Lobby erstellen“ und dann „Freund einladen“.
+   Alternativ kann Spieler 1 die Lobby-ID kopieren. Spieler 2 wählt
+   „Mit Lobby-ID beitreten“, fügt die Nummer ein und bestätigt „Beitreten“.
+4. Sobald beide verbunden sind, wählt der Host „Abstieg starten“.
+   Eine Einladung am besten erst annehmen, wenn beide Spiele schon laufen.
+   Die Testfassung nutzt Steam-App-ID 480. In Steam kann „Spacewar“ erscheinen.
+   Falls das Overlay fehlt, benutzt die Lobby-ID.
+5. Sprecht über Steam-Sprachchat oder einen eigenen Anruf miteinander.
+   Das Spiel selbst nimmt kein Mikrofon auf.
+
+STEUERUNG
+Spieler 1 führt den Körper mit WASD. Vorwärts folgt der Blickrichtung.
+Spieler 2 bewegt die Maus und bestimmt, wohin ihr seht.
+Beide klicken mit der eigenen Maus links oder rechts.
+Der Host wartet bis zu 1,1 Sekunden ab dem ersten Klick auf die zweite Person.
+Gleiche Taste und gleiches Ziel lösen eine Aktion aus. Verschiedene Tasten
+brechen ab. Mehrfachklicks einer Person ersetzen den Partner nicht.
+
+IM SCHACHT
+Zielt mit dem Punkt auf einen Schalter, kommt näher und folgt der Anzeige.
+Schließt A, B und C ab und kehrt zum Aufzug zurück. Beide klicken rechts.
+Ohne Ziel vor euch erzeugt ein gemeinsamer Linksklick einen Lichtblitz.
+Schaut dem Verfolger dabei ins Gesicht. Ein gemeinsamer Rechtsklick gibt
+euch einen kurzen Temposchub. Bei Gefahr sprintet ihr automatisch.
+Beim ersten Griff pro Ebene bleibt euch noch eine gemeinsame Gegenwehr.
+Die Anzeige „Letzte Chance“ nennt die benötigte Hand.
+
+Jede Ebene hat ihre eigene Regel. Im Signalarchiv und im Schacht Null
+sieht online jeweils nur einer von euch den nächsten Schritt. Sagt ihn an.
+Im Kühltrakt und im Fundament hält euer Blick den Verfolger auf.
+Findet die 16 Bandprotokolle, um das zweite Ende zu sehen.
+ESC pausiert für beide und öffnet die Karte. Erneutes ESC setzt fort.
+
+SPIELSTAND
+Ab der zweiten Ebene speichert der Host den erreichten Abschnitt, die Zeit
+und eure Fundstücke auf seinem PC. Bei einer erneuten Verbindung kann er
+„Fortsetzen“ wählen. Schalter beginnen am Anfang der Ebene von vorn.
+Für lokales Spiel gibt es denselben Speicherplatz. Ein neuer Abstieg
+überschreibt den bisherigen Spielstand beim Erreichen der nächsten Ebene.
+
+LOKAL AN EINEM PC
+Controller und Maus    Spieler 1 nutzt linken Stick und LB/RB.
+                      Spieler 2 nutzt die Maus mit beiden Maustasten.
+Zwei Controller        Spieler 1 nutzt den linken Stick von Pad 1.
+                      Spieler 2 nutzt den rechten Stick von Pad 2.
+                      Beide benutzen LB und RB für ihre Hände.
+Zwei Tastaturen        Zuerst Q an Tastatur 1, dann Q an Tastatur 2 drücken.
+                      Spieler 1 nutzt WASD, Spieler 2 Pfeiltasten oder Maus.
+                      Q und E bestätigen je Tastatur links und rechts.
+Eine Tastatur          Spieler 1 nutzt WASD und Q/E. Spieler 2 nutzt die Maus.
+
+HINWEISE
+Das Spiel enthält flackerndes Licht, helle Blitze und plötzliche Geräusche.
+Kamerabewegung, Lautstärke, Maus und Grafik sind einstellbar. Falls das
+Spiel ruckelt, unter „Einstellungen“ die Grafik auf „Niedrig“ schalten.
+
+Technik und Credits
+Godot 4.5.2, GodotSteam 4.24, Steamworks, Barlow Condensed und IBM Plex Mono.
+Die Lizenztexte liegen im Spielordner. Die Kulisse, Figuren und Effekte
+wurden für Doppelpuls gestaltet. Umgebung, Schrei und Atem wurden mit
+Sound generiert. Die übrigen Geräusche wurden prozedural erzeugt.

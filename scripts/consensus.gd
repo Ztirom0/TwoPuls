@@ -1,0 +1,56 @@
+extends RefCounted
+
+# Time is measured on the host. A vote locks the hand and the target until
+# the other player responds. Repeated clicks cannot extend the window.
+const WINDOW_MS := 1100
+const RESULT_MS := 570
+const NONE := 0
+const LEFT := 1
+const RIGHT := 2
+enum Result { IDLE, WAITING, MATCH, CONFLICT, TIMEOUT, MOVED }
+var votes := [NONE, NONE]
+var state := Result.IDLE
+var target := -1
+var deadline := 0
+var remaining := 0.0
+
+func clear() -> void:
+	votes.fill(NONE)
+	state = Result.IDLE
+	remaining = 0.0
+	target = -1
+	deadline = 0
+
+func update(now: int) -> void:
+	if state == Result.WAITING:
+		remaining = clampf(float(deadline - now) / WINDOW_MS, 0, 1)
+		if now > deadline:
+			state = Result.TIMEOUT
+			deadline = now + RESULT_MS
+	elif state != Result.IDLE and now > deadline:
+		clear()
+
+func press(player: int, hand: int, focus: int, now: int) -> int:
+	update(now)
+	if player not in [0,1] or hand not in [LEFT,RIGHT]:
+		return NONE
+	if state != Result.WAITING:
+		clear()
+		votes[player] = hand
+		target = focus
+		state = Result.WAITING
+		deadline = now + WINDOW_MS
+		remaining = 1.0
+	elif votes[player] == NONE:
+		votes[player] = hand
+		deadline = now + RESULT_MS
+		remaining = 0
+		if votes[0] != votes[1]:
+			state = Result.CONFLICT
+		elif focus != target:
+			state = Result.MOVED
+		else:
+			state = Result.MATCH
+			return hand
+	return NONE
+

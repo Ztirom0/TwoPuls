@@ -1,0 +1,29 @@
+; Doppelpuls • Godot 4.5
+config_version=5
+
+[application]
+config/name="DOPPELPULS"
+config/version="0.1.0"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.5", "Forward Plus")
+config/icon="res://icon.svg"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.01,0.015,0.018,1)
+
+[display]
+window/size/viewport_width=1440
+window/size/viewport_height=810
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/size/resizable=true
+
+[rendering]
+renderer/rendering_method="forward_plus"
+anti_aliasing/quality/msaa_3d=1
+textures/default_filters/anisotropic_filtering_level=2
+environment/defaults/default_clear_color=Color(0.006,0.012,0.013,1)
+
+[doppelpuls]
+steam_app_id=480
