@@ -135,7 +135,16 @@ func _ready():
 	cam.fov=75.
 	cam.near=.027
 	cam.far=62
+	var rim:=OmniLight3D.new()
+	rim.light_cull_mask=2
+	rim.light_color=Color("f6e1bb")
+	rim.light_energy=.16
+	rim.omni_range=.94
+	rim.light_volumetric_fog_energy=0.
+	rim.position=Vector3(0,.15,-.26)
+	cam.add_child(rim)
 	cam.add_child(lamp)
+	lamp.light_cull_mask=1
 	lamp.position=Vector3(.095,-.035,-.29)
 	lamp.spot_range=17
 	lamp.spot_angle=31

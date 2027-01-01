@@ -10,7 +10,7 @@ var knees := []
 var arms := []
 var legs := []
 var hands := []
-var fingers := []
+const Glove = preload("res://scripts/glove.gd")
 var crown := []
 var aura: OmniLight3D
 var timewalk := 0.0
@@ -111,27 +111,11 @@ func make(world,cam:Camera3D):
 		bone(head,"dark",point,point+Vector3(.044*cos(k),-.4-.28*absf(sin(j*11.)),-.071),.025)
 	aura=w.light(Vector3(0,1.6,-.52),Color("cc4728"),1.3,2.4,stalker)
 	for s in [-1,1]:
-		var hand=w.group(cam)
+		var hand:=Glove.new()
+		cam.add_child(hand)
 		hands.append(hand)
-		part(hand,"cloth",Vector3(0,-.067,.122),Vector3(.123,.14,.348),Vector3(.49,.04*s,0))
-		part(hand,"rubber",Vector3(0,-.013,.028),Vector3(.129,.123,.064),Vector3(PI/2+.39,0,0),"t")
-		for j in range(3):
-			part(hand,"brass" if j==1 else "dark",Vector3(0,-.022-j*.005,.041+j*.014),Vector3(.131,.012,.124),Vector3(PI*.5+.39,0,0),"t")
-		part(hand,"rubber",Vector3(0,.007,-.043),Vector3(.123,.072,.149))
-		part(hand,"steel",Vector3(0,.029,-.037),Vector3(.079,.014,.062),Vector3.ZERO,"b")
-		part(hand,"warm" if s<0 else "cold",Vector3(0,.037,-.039),Vector3(.043,.002,.006),Vector3.ZERO,"b")
-		for j in 4:
-			var x:float=(j-1.5)*.026*s
-			var f=w.group(hand,Vector3(x,.006,-.092+absf(x)*.42))
-			fingers.append(f)
-			part(f,"rubber",Vector3(0,.005,-.026),Vector3(.028,.033,.068),Vector3(.18,0,0))
-			part(f,"steel",Vector3(0,.019,-.017),Vector3(.025,.013,.031))
-			part(f,"rubber",Vector3(0,-.001,-.07+j*.003),Vector3(.026,.029,.053),Vector3(-.48,0,0))
-			part(f,"dark",Vector3(0,-.017,-.094+j*.005),Vector3(.024,.024,.036),Vector3(-.87,0,0))
-		part(hand,"rubber",Vector3(-.064*s,-.003,-.052),Vector3(.041,.04,.083),Vector3(.29,.64*s,0))
-		part(hand,"rubber",Vector3(-.089*s,.012,-.097),Vector3(.034,.04,.055),Vector3(.21,.105*s,0))
-		for piece in hand.find_children("*","MeshInstance3D",true,false):
-			piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		hand.fit(s)
+		hand.visible=false
 
 func pose(t:float,dt:float,pos:Vector3,target:Vector3,pace:float,frozen:bool,deck:int,kill:float):
 	stalker.position=pos
@@ -163,14 +147,8 @@ func reach(hand:int):
 func show_hands(on:bool,t:float,dt:float,bob:float,fast:float,pending:int):
 	swing=maxf(0,swing-dt*2.15)
 	for i in 2:
-		var h:Node3D=hands[i]
-		h.visible=on
-		if not on: continue
-		var side:float=i*2-1
-		var r:float=sin(swing*PI) if action==i+1 else 0.
-		var ready:float=.026 if pending==i+1 else 0.
-		var aim:=Vector3(side*(.258-.134*r+.012*sin(t*1.8)),-.245+.103*r+ready+side*bob*.62+.004*sin(t*3.),-.361-.152*r+fast*side*.029)
-		h.position=h.position.lerp(aim,minf(dt*18.,1.))
-		h.rotation=Vector3(.08+r*.32+.05*sin(t*3.),side*(.35+.19*r),side*(-.54+.15*r))
-		for j in 4:
-			fingers[i*4+j].rotation.x=-.34-j*.07+.51*r+ready*9
+		if not on:
+			hands[i].visible=false
+			continue
+		var strength:float=sin(swing*PI) if action==i+1 else 0.
+		hands[i].pose(t,dt,bob,fast,strength,pending==i+1)
