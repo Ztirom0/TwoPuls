@@ -7,6 +7,7 @@ var at_step:=0.
 var role:=""
 var called:=false
 var peer_finished:=false
+var peer_rowed:=false
 var last_action:=-1.
 
 func _initialize():
@@ -19,7 +20,8 @@ func run():
 	root.add_child(g)
 	g._change("lobby")
 	g.net.received.connect(func(packet):
-		if packet[0]=="validated": peer_finished=true)
+		if packet[0]=="validated":peer_finished=true
+		if packet[0]=="rowed" and packet[1]==g.round_id:peer_rowed=true)
 	g.net.loopback(server,29871)
 	called=true
 
@@ -93,7 +95,11 @@ func _process(dt):
 					g._launch(7)
 					advance()
 			82:
-				if g.sent_ready and tm-at_step>.55:
+				if g.sent_ready and tm-at_step>.25 and g.world.speed==0.:
+					click(1)
+					advance()
+			83:
+				if peer_rowed and g.world.speed>0.:
 					g._launch(4)
 					step=9
 			9:
@@ -151,7 +157,13 @@ func _process(dt):
 			81:
 				if g.screen=="play" and g.holds==0:step=82
 			82:
-				if g.deck==7 and g.world.speed>0. and g.difficulty==0:step=9
+				if g.deck==7 and g.difficulty==0 and g.world.speed==0. and g.pact.state==1:
+					click(1)
+					advance()
+			83:
+				if g.deck==7 and g.world.speed>0. and g.world.last_hand==1:
+					g.net.send(["rowed",g.round_id])
+					step=9
 			9:
 				if g.deck==4 and g.screen=="play" and g._focus()==3 and g.pact.state==1:
 					click(2)
