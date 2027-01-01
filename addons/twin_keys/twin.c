@@ -1,5 +1,5 @@
 // Windows x64, Godot 4.5. Foreground-only Raw Input for the local two-keyboard mode.
-// Only Q and E key-down transitions leave this file. No background input or logging.
+// Only action presses and slide edges from the paired keyboards reach the game.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "gdextension_interface.h"
@@ -16,16 +16,22 @@ static LRESULT CALLBACK receive(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         if (GetRawInputData((HRAWINPUT)lp,RID_INPUT,&raw,&len,sizeof(RAWINPUTHEADER))<=sizeof(raw)
             && raw.header.dwType==RIM_TYPEKEYBOARD && raw.header.hDevice) {
             unsigned key=raw.data.keyboard.VKey;
-            if(key=='Q'||key=='E') {
+            if(key=='Q'||key=='E'||key==VK_SPACE||key==VK_SHIFT) {
                 for(unsigned i=0;i<24;i++) {
                     if(devices[i] && devices[i]!=raw.header.hDevice) continue;
                     devices[i]=raw.header.hDevice;
-                    unsigned hand=key=='Q'?1:2;
-                    if(raw.data.keyboard.Flags & RI_KEY_BREAK) held[i]&=~hand;
-                    else if(!(held[i]&hand)) {
-                        held[i]|=hand;
-                        if(head-tail<64) buffer[head++%64]=((i+1)<<2)|hand;
+                    unsigned code=key=='Q'?1:key=='E'?2:key==VK_SPACE?3:4;
+                    unsigned mask=1u<<code;
+                    if(raw.data.keyboard.Flags & RI_KEY_BREAK) {
+                        if(!(held[i]&mask)) break;
+                        held[i]&=~mask;
+                        if(code!=4) break;
+                        code=5;
+                    } else {
+                        if(held[i]&mask) break;
+                        held[i]|=mask;
                     }
+                    if(head-tail<64) buffer[head++%64]=((i+1)<<3)|code;
                     break;
                 }
             }

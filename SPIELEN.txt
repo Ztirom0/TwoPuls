@@ -1,5 +1,5 @@
 DOPPELPULS   /   DIE FLUCHT
-Ein Horrorspiel für zwei Personen • Windows 64 Bit • Testversion 0.2
+Ein Horrorspiel für zwei Personen • Windows 64 Bit • Testversion 0.3
 
 03:17 Uhr. Der Transporter liegt im Graben. Etwas knackt zwischen den Bäumen.
 Durch den Regen seht ihr die Lichter einer alten Fabrik. Ihr habt einen Körper,
@@ -12,8 +12,8 @@ zwei Stimmen und genau einen Weg aus dem Wald.
 3. Spieler 1 wählt „Steam-Lobby erstellen“ und „Freund einladen“. Alternativ
    kopiert der Host die Lobby-ID. Spieler 2 wählt „Mit Lobby-ID beitreten“,
    fügt die Nummer ein und bestätigt „Beitreten“.
-4. Sind beide verbunden, kann der Host die Checkpoints einschalten und
-   mit „Flucht starten“ loslegen. Standardmäßig sind Checkpoints aus.
+4. Der Host wählt Schwierigkeit und Checkpoints. Sind beide verbunden,
+   geht es mit „Flucht starten“ los. Standardmäßig sind Checkpoints aus.
 5. Sprecht über Steam-Sprachchat oder einen eigenen Anruf miteinander.
    Das Spiel selbst nimmt kein Mikrofon auf.
 
@@ -26,25 +26,38 @@ EIN KÖRPER
 02 BLICK    Der Gast bewegt die Maus und lenkt damit den Blick.
 BEIDE       Jeder klickt mit der eigenen Maus links oder rechts.
 
-Der erste Klick startet ein Zeitfenster von 1,1 Sekunden. Gleiche Taste und
-gleiches Ziel lösen die Aktion aus. Verschiedene Tasten heben sich auf.
-Unten seht ihr beide Eingaben. Wenn die Anzeige wackelt, sprecht euch neu ab.
-Zwei Klicks derselben Person ersetzen die Eingabe des Partners nicht.
+Zunächst könnt ihr nur laufen und euch umschauen. Im Wald lernt ihr zwei
+Bewegungen. Der Hinweis erscheint nur beim ersten passenden Hindernis.
 ESC pausiert für beide. Erneutes ESC setzt fort.
 
-AUF DER FLUCHT
-• Beide links springen über Baumstämme oder Barrikaden. Lauft weiter und
-  springt, wenn die Aufforderung orange wird.
-• Beide rechts ducken sich unter Ästen oder Rohren hindurch. Bei einem
-  Schacht mittig an die Öffnung laufen, dann gemeinsam rechts hochziehen.
-• „Links vorbei“ und „Rechts vorbei“ sind Laufrichtungen. Der Körper weicht
-  aus, während der Blick die nächste Kurve vorbereitet.
-• Auf dem Querband im Presswerk zieht es euch nach links. Steuert gemeinsam
-  nach rechts zur Lücke oder springt kurz über das laufende Band.
-• Vor dem Tor mittig auf den Ausgang schauen und gemeinsam rechts ziehen.
-• Bei „Abwehren“ habt ihr insgesamt 2,22 Sekunden. Die beiden Klicks auf die
-  angezeigte Taste müssen innerhalb von 750 Millisekunden eintreffen.
-  Ein Fehler kostet euch Vorsprung. Der Abstand steht oben links.
+SPRINGEN UND RUTSCHEN
+• Beide drücken die Leertaste kurz nacheinander. Der zweite Tastendruck
+  löst den Sprung aus. Plant bei größeren Lücken einen Anlauf ein.
+• Beide halten Shift gedrückt. Es ist egal, wer zuerst drückt oder wie
+  viel Zeit bis zur zweiten Person vergeht. Lässt eine Person los, endet
+  die gemeinsame Bewegung. In niedrigen Schächten bleibt ihr dann stehen.
+• Vor einem Luftschacht mittig an die Kante laufen und Shift halten.
+  Lauft gemeinsam tief weiter, bis ihr die andere Seite erreicht habt.
+• Ein gemeinsamer Handgriff gilt für dasselbe Ziel. Verschiedene Klicks
+  heben sich auf. Unten seht ihr beide Eingaben. Im Wald und in der
+  Fabrik öffnet ihr das Ausgangstor mit zwei Rechtsklicks.
+• Bei „Abwehren“ müsst ihr schnell dieselbe angezeigte Hand wählen.
+  Manche Schreckmomente passieren ohne Eingabe und verletzen euch nicht.
+
+SCHWIERIGKEIT
+Der Host misst den Abstand zwischen den Eingaben in Millisekunden.
+                      Hände      Sprung     Abwehr     Shotgun
+Entspannt             1500       1250       1050        750
+Normal                1100        850        750        480
+Albtraum               700        490        450        300
+Die Schwierigkeit verändert auch die Verfolgung und die Reaktionszeit.
+Für das Halten von Shift gibt es auf keiner Stufe ein Zeitlimit.
+
+LEBEN
+Ihr teilt euch 100 Lebenspunkte. Kurze Stürze auf Wartungsplattformen
+kosten 27 Punkte. Tiefe Stürze und der direkte Griff des Verfolgers auf
+der Flucht sind tödlich. An den Ausgängen der neuen Strecken bekommt ihr
+bis zu 15 Punkte zurück. Nach einem Neustart habt ihr wieder 100.
 
 ATEMPAUSEN
 Im Presswerk und in der Gießerei bleibt ihr sicher, bis ihr zusammen den
@@ -53,10 +66,24 @@ Notfackel schützt euch einmal im jeweiligen Abschnitt, wenn ihr sie mitnehmt.
 Im ersten Lüftungsschacht könnt ihr bis zum Absprung verschnaufen.
 Im Werkschutz endet die Ruhe, sobald ihr die Shotgun aufhebt.
 
+HINWEISE FÜR SPÄTER
+• Im Presswerk zieht euch das Querband nach links. Steuert gegen.
+• In der Kranhalle die nächste Last vor dem Sprung ins Visier nehmen.
+• Im Lager sind Scherben laut. Geht tief und bleibt bei Gefahr still.
+• Im Pumpwerk gemeinsam links paddeln, dann gemeinsam rechts. Der Körper
+  steuert gegen die Strömung. Der Blick behält die Durchfahrt im Auge.
+• Im Kühlhaus mit links die vereiste Maske abwischen.
+• Im Flutstollen unter Schotten abtauchen. Bei den grünen Leuchten
+  auftauchen und den Luftvorrat auffüllen.
+• In der Werksbahn mit W anfahren und mit S bremsen. Beide klicken auf
+  der Seite der grünen Weichenlampe. Achtet auf enge Kurven.
+• Auf dem Schrottplatz die markierten Fässer anvisieren und mit links
+  eine Flasche werfen. So lockt ihr das Wesen von euch weg.
+
 FINALE
 Nehmt die Shotgun gemeinsam mit rechts. Spieler 1 hält Abstand. Spieler 2
 zielt auf Kopf oder Brust. Beide links schießen, beide rechts laden nach.
-Jetzt zählt ein Abstand von maximal 480 Millisekunden zwischen euren Klicks.
+Die Shotgun hat das kürzeste Zeitfenster eurer Schwierigkeitsstufe.
 Nach einem Treffer wechselt das Wesen die Seite. Drei Treffer beenden die Jagd.
 
 CHECKPOINTS
@@ -66,7 +93,10 @@ Diese Punkte gelten für die laufende Partie. Wenn ihr ins Hauptmenü
 zurückkehrt oder das Spiel beendet, endet die Partie.
 
 LOKAL AN EINEM PC
-Vor der Gerätewahl könnt ihr im lokalen Menü die Checkpoints einschalten.
+Wählt Schwierigkeit und Checkpoints vor dem Gerät. Auf dem Controller
+ist A der Sprung und X das Rutschen. Bei Controller plus Maus nutzt die
+zweite Person Leertaste und Shift. Bei zwei Tastaturen verwendet jeder
+seine eigene Leertaste und Shift.
 Controller und Maus    Spieler 1 nutzt den linken Stick und LB/RB.
                       Spieler 2 nutzt die Maus mit beiden Maustasten.
 Zwei Controller        Spieler 1 nutzt den linken Stick von Pad 1.
@@ -75,7 +105,8 @@ Zwei Controller        Spieler 1 nutzt den linken Stick von Pad 1.
 Zwei Tastaturen        Zuerst Q an Tastatur 1, dann Q an Tastatur 2 drücken.
                       Spieler 1 nutzt WASD, Spieler 2 Pfeiltasten oder Maus.
                       Q und E bestätigen je Tastatur links und rechts.
-Eine Tastatur          Spieler 1 nutzt WASD und Q/E. Spieler 2 nutzt die Maus.
+Eine Tastatur          Spieler 1 nutzt WASD, Q/E, Leertaste und Shift.
+                      Spieler 2 nutzt die Maus, Enter und Strg.
 
 HINWEISE
 Das Spiel enthält flackerndes Licht, helle Blitze und plötzliche Geräusche.

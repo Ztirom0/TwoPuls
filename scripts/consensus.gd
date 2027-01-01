@@ -7,6 +7,7 @@ const RESULT_MS := 570
 const NONE := 0
 const LEFT := 1
 const RIGHT := 2
+const LEAP := 3
 enum Result { IDLE, WAITING, MATCH, CONFLICT, TIMEOUT, MOVED }
 var votes := [NONE, NONE]
 var state := Result.IDLE
@@ -33,7 +34,7 @@ func update(now: int) -> void:
 
 func press(player: int, hand: int, focus: int, now: int, window: int = WINDOW_MS) -> int:
 	update(now)
-	if player not in [0,1] or hand not in [LEFT,RIGHT]:
+	if player not in [0,1] or hand not in [LEFT,RIGHT,LEAP]:
 		return NONE
 	if state != Result.WAITING:
 		clear()

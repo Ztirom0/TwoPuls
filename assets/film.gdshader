@@ -1,5 +1,7 @@
 shader_type canvas_item;
 render_mode unshaded;
+uniform float frost = 0.;
+uniform float submerge = 0.;
 uniform float danger = 0.;
 uniform float flash = 0.;
 uniform float noise_amount = .047;
@@ -13,5 +15,10 @@ void fragment() {
 	a+=danger*.08;
 	col+=vec3(grain)*noise_amount/max(.1,a);
 	col=mix(col,vec3(.82,.94,1.),flash);
+	float ice = smoothstep(.34,1.6,length(p)+.42*grain+.42*frost);
+	float veil = clamp(frost * (.35+ice*.79),0.,.86);
+	col=mix(col,vec3(.62,.85,.96),veil);
+	col=mix(col,vec3(.0,.13,.16),.58*submerge);
+	a+=veil*.82+.16*submerge;
 	COLOR=vec4(col,clamp(a+flash+darken,0.,1.));
 }

@@ -94,7 +94,7 @@ func _section(j:int):
 	if j%6==1 and deck!=4:
 		box(Vector3(0,4.33,0),Vector3(3.88,.75,.22),"rubber")
 		for x in [-1.6,1.6]: pipe(Vector3(x,5.8,0),.045,2.91,"steel")
-		var msg:=label(Vector3(0,4.32,.15),["","LÜFTUNG","SCHMELZE","WERKSCHUTZ"][deck]+"   >>",.34,SAFE)
+		var msg:=label(Vector3(0,4.32,.15),["","KRANHALLE","PUMPWERK","WERKSCHUTZ"][deck]+"   >>",.34,SAFE)
 		msg.shaded=false
 
 func _machine(j:int,s:int):
@@ -172,7 +172,7 @@ func _gate(d:float):
 		box(Vector3(s*5.,3.7,0),Vector3(6.,7.6,.6),"steel")
 		box(Vector3(s*2.,2.,.31),Vector3(.19,4.,.23),"stripe")
 	box(Vector3(0,5.7,0),Vector3(4.7,3.6,.52),"steel")
-	label(Vector3(0,4.7,.3),Course.TITLES[deck+1],.53,SAFE)
+	label(Vector3(0,4.7,.3),preload("res://scripts/itinerary.gd").title(preload("res://scripts/itinerary.gd").next(deck)),.53,SAFE)
 	pipe(Vector3(0,4.19,.51),.112,2.72,"safe",1)
 	light(Vector3(0,3.47,1.42),SAFE,3.4,6.1)
 	sliding=group(self,trail(d))

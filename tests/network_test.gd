@@ -34,6 +34,12 @@ func click(hand:int):
 	e.button_index=hand
 	g._input(e)
 
+func key(code:int,down:=true):
+	var e=InputEventKey.new()
+	e.keycode=code
+	e.pressed=down
+	g._input(e)
+
 func _process(dt):
 	if not called: return false
 	tm+=dt
@@ -46,6 +52,7 @@ func _process(dt):
 			0:
 				if g.net.connected:
 					g.command("toggle")
+					g.command("difficulty",-1)
 					g.command("begin")
 					advance()
 			1:
@@ -55,31 +62,40 @@ func _process(dt):
 			2:
 				if g.pos.z< -1.5 and g.yaw< -.08:
 					g.movement=Vector2.ZERO
-					click(1)
+					g._launch(0,49.)
 					advance()
 			3:
-				if g.pact.state==3 and g.jumps==0 and g.slide_time==0:
+				if g.sent_ready and tm-at_step>.35:
+					click(1)
 					advance()
 			4:
-				if tm-at_step>.84:
-					click(2)
+				if g.pact.state==3 and g.jumps==0 and not g.sliding:
+					key(KEY_SPACE)
 					advance()
 			5:
-				if g.slide_time>0:
-					g._pause(true)
-					advance()
+				if g.jumps>0:advance()
 			6:
-				if tm-at_step>.7:
-					g._pause(false)
+				if g.jumps<=0 and g.holds==2 and not g.sliding and tm-at_step>1.7:
+					key(KEY_SHIFT)
 					advance()
 			7:
-				if tm-at_step>.5:
-					g._launch(1)
+				if g.holds==1 and not g.sliding:
+					key(KEY_SHIFT,false)
+					g._pause(true)
 					advance()
 			8:
-				if g.sent_ready and tm-at_step>.48:
-					g._launch(4)
+				if tm-at_step>.64:
+					g._pause(false)
+					step=81
+					at_step=tm
+			81:
+				if tm-at_step>.36:
+					g._launch(7)
 					advance()
+			82:
+				if g.sent_ready and tm-at_step>.55:
+					g._launch(4)
+					step=9
 			9:
 				if g.sent_ready:
 					g.movement=Vector2.UP
@@ -109,7 +125,7 @@ func _process(dt):
 					g._input(e)
 					advance()
 			1:
-				if g.pact.votes[0]==1 and g.pos.z< -1.: advance()
+				if g.pact.votes[0]==1 and g.pos.z< -48. and g.difficulty==0 and g.checkpoints: advance()
 			2:
 				if tm-at_step>.50:
 					click(2)
@@ -117,23 +133,31 @@ func _process(dt):
 			3:
 				if g.pact.state==3: advance()
 			4:
-				if g.pact.votes[0]==2 and g.pact.state==1: advance()
+				if g.pact.votes[0]==3 and g.pact.state==1:advance()
 			5:
 				if tm-at_step>.94:
-					click(2)
+					key(KEY_SPACE)
 					advance()
 			6:
-				if g.screen=="pause": advance()
+				if g.jumps>0:
+					key(KEY_SHIFT)
+					advance()
 			7:
-				if g.screen=="play" and g.slide_time>0: advance()
+				if g.sliding and g.holds==3:
+					key(KEY_SHIFT,false)
+					advance()
 			8:
-				if g.deck==1 and g.safe and g.checkpoints:advance()
+				if g.screen=="pause":step=81
+			81:
+				if g.screen=="play" and g.holds==0:step=82
+			82:
+				if g.deck==7 and g.world.speed>0. and g.difficulty==0:step=9
 			9:
 				if g.deck==4 and g.screen=="play" and g._focus()==3 and g.pact.state==1:
 					click(2)
 					advance()
 			10:
-				if g.armed and g.window_ms()==480 and g.pact.state==1 and g.pact.votes[0]==1:
+				if g.armed and g.window_ms()==750 and g.pact.state==1 and g.pact.votes[0]==1:
 					click(1)
 					last_action=tm
 					advance()

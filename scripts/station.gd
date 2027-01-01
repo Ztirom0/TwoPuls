@@ -35,7 +35,7 @@ func _environment():
 	env.tonemap_white = 4.
 	env.fog_enabled = true
 	env.fog_density = .029
-	env.fog_light_color = [Color("26465a"),Color("582a1d"),Color("1b385e"),Color("421819"),Color("164337"),Color("184158"),Color("51302a"),Color("3e1024")][deck]
+	env.fog_light_color = [Color("26465a"),Color("582a1d"),Color("1b385e"),Color("421819"),Color("164337"),Color("184158"),Color("51302a"),Color("3e1024")][deck%8]
 	env.fog_light_energy = .42
 	env.volumetric_fog_enabled = true
 	env.volumetric_fog_density = [.033,.047,.061,.037][theme]

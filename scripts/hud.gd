@@ -70,11 +70,12 @@ func refresh():
 				if g.net.connected:
 					choices.append(["Flucht starten","begin"])
 				choices.append(["Checkpoints   /   "+("AN" if g.checkpoints else "AUS"),"toggle"])
+				choices.append(["Schwierigkeit   /   "+g.LEVELS[g.difficulty],"difficulty"])
 				choices.append(["Freund einladen","invite"])
 				choices.append(["Lobby-ID kopieren","copy"])
 			choices.append(["Lobby verlassen","leave"])
 		"local":
-			choices=[["Controller  +  Maus","pad"],["Zwei Controller","pads"],["Zwei Tastaturen","twins"],["Eine Tastatur  +  Maus","shared"],["Checkpoints   /   "+("AN" if g.checkpoints else "AUS"),"toggle"],["Zurück","home"]]
+			choices=[["Controller  +  Maus","pad"],["Zwei Controller","pads"],["Zwei Tastaturen","twins"],["Eine Tastatur  +  Maus","shared"],["Checkpoints   /   "+("AN" if g.checkpoints else "AUS"),"toggle"],["Schwierigkeit   /   "+g.LEVELS[g.difficulty],"difficulty"],["Zurück","home"]]
 		"pair": choices=[["Zurück","local"]]
 		"join": choices=[["ID einfügen","paste"],["Beitreten","connect"],["Zurück","home"]]
 		"settings":
@@ -173,7 +174,10 @@ func _menu():
 			txt(x,355,"LOBBY-ID    "+(str(g.net.lobby) if g.net.lobby else "…"),18,ORANGE)
 			txt(x,386,g.net.message.left(55),16,MUTE)
 			if not g.net.hosting: txt(x,425,"CHECKPOINTS   "+("AN" if g.checkpoints else "AUS"),16,GREEN)
-			top=400 if choices.size()>4 else 461
+			top=403 if choices.size()>4 else 461
+			gap=52
+			width=490
+			_timing(748,295)
 		"join":
 			txt(x,252,"STEAM-LOBBY-ID  /  EINGEBEN ODER EINFÜGEN",17,MUTE)
 			rect(x,276,497,62,DARK)
@@ -181,14 +185,17 @@ func _menu():
 			top=380
 		"local":
 			txt(x,239,"Wählt eure Geräte vor dem Start.",18,MUTE)
-			top=293
-			_roles(684,236)
+			top=272
+			width=497
+			gap=54
+			if selected==5:_timing(684,280)
+			else:_roles(684,236)
 			var desc=[
-				["LINKER STICK  ·  LB / RB","MAUS  ·  LINKS / RECHTS"],
+				["LINKER STICK  ·  LB/RB  ·  A/X","MAUS  ·  LINKS/RECHTS  ·  LEERTASTE/SHIFT"],
 				["PAD 1   LINKER STICK  ·  LB / RB","PAD 2   RECHTER STICK  ·  LB / RB"],
 				["TASTATUR 1   WASD  ·  Q / E","TASTATUR 2   PFEILE ODER MAUS  ·  Q / E"],
-				["WASD  ·  Q / E","MAUS  ·  LINKS / RECHTS"],
-				["Ohne Checkpoints beginnt ihr nach dem Tod","wieder am verunglückten Transporter."],["",""]][selected]
+				["WASD  ·  Q/E  ·  LEERTASTE  ·  SHIFT","MAUS  ·  LINKS/RECHTS  ·  ENTER  ·  STRG"],
+				["Ohne Checkpoints beginnt ihr nach dem Tod","wieder am verunglückten Transporter."],["",""],["",""]][selected]
 			txt(684,332,desc[0],17,PAPER)
 			txt(684,448,desc[1],17,PAPER)
 			txt(684,553,"Verbundene Controller   "+str(Input.get_connected_joypads().size()),16,MUTE)
@@ -206,14 +213,14 @@ func _menu():
 			txt(x,309,"WASD bewegt euch relativ zur Blickrichtung.",17,PAPER)
 			txt(x,425,"Bewegt die Maus, um zu schauen und zu zielen.",17,PAPER)
 			txt(x,505,"BEIDE  /  MAUSTASTEN",28,ORANGE,true)
-			txt(x,543,"Wählt dieselbe Hand innerhalb von 1,1 Sekunden.",17,PAPER)
+			txt(x,543,"Wählt dieselbe Hand im Zeitfenster der Lobby.",17,PAPER)
 			txt(x,575,"Verschiedene Klicks heben sich auf.",17,PAPER)
 			txt(760,252,"AUF DER FLUCHT",31,PAPER,true)
-			txt(760,309,"LINKS    Über Hindernisse springen",18,ICE)
-			txt(760,351,"RECHTS   Ducken, Klettern, Tore öffnen",18,ORANGE)
-			txt(760,430,"DIE SHOTGUN",31,PAPER,true)
-			txt(760,479,"Schießen mit links. Nachladen mit rechts.",17,PAPER)
-			txt(760,510,"Ihr habt jetzt nur 480 ms pro Klickpaar.",17,PAPER)
+			txt(760,309,"LEERTASTE   Gemeinsam springen",18,ICE)
+			txt(760,351,"SHIFT       Beide zum Rutschen halten",18,ORANGE)
+			txt(760,404,"Beide halten auch im Schacht gedrückt.",17,PAPER)
+			txt(760,455,"Die Shotgun braucht präzises Timing.",17,PAPER)
+			txt(760,498,"Links schießen, rechts nachladen.",17,PAPER)
 			txt(760,571,"ESC    Pause für beide",17,MUTE)
 			top=651
 		"pause":
@@ -221,17 +228,20 @@ func _menu():
 			txt(x,296,"Beide Spieler sind angehalten.",17,MUTE)
 			top=373
 			txt(733,260,"CHECKPOINTS   "+("AN" if g.checkpoints else "AUS"),22,GREEN if g.checkpoints else ORANGE)
-			txt(733,314,"LINKS    Springen   /   Schießen",18,PAPER)
-			txt(733,356,"RECHTS   Ducken, Klettern oder Nachladen",18,PAPER)
+			txt(733,314,g.lesson_key(1)+"   /   SPRINGEN",18,PAPER)
+			txt(733,356,g.lesson_key(2)+"   /   RUTSCHEN UND KRIECHEN",18,PAPER)
 			txt(733,421,"RECHTS   Tor öffnen oder Waffe nehmen",18,ICE)
+			txt(733,523,g.LEVELS[g.difficulty],18,ICE)
 			txt(733,470,"Beachtet die Handanzeige am Schalter.",17,MUTE)
 		"dead","won":
 			txt(x,245,g.level_title(),22,ORANGE)
 			var lines:Array
 			if g.screen=="won":
 				lines=["Drei Treffer. Das Wesen rührt sich nicht mehr.","Im Morgenlicht steht ihr wieder auf der Straße."]
+			elif g.fall_death:
+				lines=["Ihr seid in die Tiefe gestürzt.","Lasst euch für den Anlauf etwas Platz."]
 			elif g.deck==4:
-				lines=["Zielt auf Kopf oder Brust. Nach jedem Schuss","müsst ihr beide rechts nachladen. 480 ms!"]
+				lines=["Zielt auf Kopf oder Brust. Nach jedem Schuss","müsst ihr beide rechts nachladen. %d ms!"%g.window_ms()]
 			else:
 				lines=["Er hat euch eingeholt. Sagt die Richtung an,","bevor ihr springt oder unter Rohren durchtaucht."]
 			for i in lines.size(): txt(x,316+i*34,lines[i],19,PAPER)
@@ -246,7 +256,13 @@ func _menu():
 	line(x,737,637,737,Color(.7,.82,.83,.21))
 	draw_circle(Vector2(x+5,766),4,GREEN if g.net.available else ORANGE)
 	txt(x+21,772,"STEAM VERBUNDEN" if g.net.available else "STEAM OFFLINE",14,MUTE)
-	txt(637,772,"BUILD  0.2    /    WINDOWS",14,MUTE,false,2)
+	txt(637,772,"BUILD  0.3    /    WINDOWS",14,MUTE,false,2)
+
+func _timing(x:int,y:int):
+	txt(x,y,g.LEVELS[g.difficulty],32,ORANGE,true)
+	for i in 4:
+		txt(x,y+47+i*35,["Hände","Sprung","Abwehr","Shotgun"][i],18,PAPER)
+		txt(x+350,y+47+i*35,str(g.WINDOWS[g.difficulty][i])+" ms",18,ICE,false,2)
 
 func _roles(x,y):
 	txt(x,y+58,"01    KÖRPER",32,ORANGE,true)
@@ -274,13 +290,14 @@ func _play():
 	var tremor:=hand==C.Result.CONFLICT
 	var shake:=Vector2(sin(time*94)*9,cos(time*79)*4) if tremor else Vector2.ZERO
 	var color:Color=ORANGE if tremor or hand in [C.Result.MOVED,C.Result.TIMEOUT] else (GREEN if hand==C.Result.MATCH else PAPER)
-	var objective:String=["Erreicht die Fabrik.","Findet den Luftschacht.","Durchquert die Lüftung.","Flieht zum Werkschutz.","Tötet das Wesen."][g.deck]
+	var objective:String=["Erreicht die Fabrik.","Erreicht die Kranhalle.","Durchquert die Lüftung.","Flieht zum Werkschutz.","Tötet das Wesen."][g.deck] if g.deck<5 else g.Trip.objective(g.world.kind)
 	if g.deck==1 and -g.pos.z>=g.Course.BELT_START-4 and -g.pos.z<g.Course.BELT_END:
 		objective="Band zieht links! Gegensteuern."
 	if g.safe and g.deck!=2:objective="Sucht "+("den Hauptschalter." if g.deck==1 else ("die Kühlpumpe." if g.deck==3 else "die Shotgun."))
 	txt(44,56,g.level_title(),25,PAPER,true)
 	txt(45,83,objective,16,PAPER)
-	if g.safe:
+	if g.deck>=5:g.world.overlay(self,g)
+	elif g.safe:
 		txt(45,115,"SICHERER BEREICH",18,GREEN,true)
 	elif g.active and g.health>0:
 		var ratio:float=clampf(g.spacing/22.,0.,1.)
@@ -289,13 +306,17 @@ func _play():
 		txt(45,131,"ABSTAND   %02d M"%maxi(0,roundi(g.spacing)),15,PAPER)
 	txt(1395,56,"KÖRPER  +  BLICK" if g.mode=="local" else ("01   KÖRPER" if g.mode=="host" else "02   BLICK"),22,ICE,true,2)
 	txt(1394,84,"CHECKPOINTS   "+("AN" if g.checkpoints else "AUS"),15,MUTE,false,2)
+	var hp_color:Color=GREEN if g.vitality>35 else ORANGE
+	txt(1395,117,"LEBEN   %03d"%g.vitality,16,hp_color,false,2)
+	rect(1245,126,150,5,DARK)
+	rect(1245,126,1.5*g.vitality,5,hp_color)
 	if g.flare:txt(45,161,"NOTFACKEL   /   BEREIT",15,ORANGE)
 	if g.health<=0:
 		txt(720,635,"DREI TREFFER   /   ZIEL ELIMINIERT",28,PAPER,true,1)
 		return
 	var v:Vector3=g.goal()-g.pos
 	var a:=wrapf(atan2(v.x,-v.z)+g.yaw,-PI,PI)
-	if not g.armed or absf(a)>.77:
+	if (g.safe and g.deck!=2) or (g.armed and absf(a)>.77):
 		var p:=Vector2(720+clampf(a*185.,-244,244),64)
 		draw_polyline(PackedVector2Array([p+Vector2(-8,5).rotated(a),p+Vector2(0,-6).rotated(a),p+Vector2(8,5).rotated(a)]),GREEN if g.safe else ORANGE,3.,true)
 		if g.safe and g.deck!=2:txt(p.x,p.y+27,str(ceili(v.length()))+" m",15,ICE,false,1)
@@ -313,7 +334,14 @@ func _play():
 	var key:=0
 	var urgent:=false
 	var focus:int=g._focus()
-	if g.panic>0:
+	if g.scare>0:return
+	if g.tutorial==1:
+		label="SPRINGEN   /   BEIDE "+g.lesson_key(1)
+		urgent=true
+	elif g.tutorial==2:
+		label="RUTSCHEN   /   BEIDE "+g.lesson_key(2)+" HALTEN"
+		urgent=true
+	elif g.panic>0:
 		label="ABWEHREN"
 		key=g.reaction
 		urgent=true
@@ -339,30 +367,14 @@ func _play():
 	elif focus==3:
 		label="SHOTGUN NEHMEN"
 		key=2
-	elif g.climb>0:label="HOCHZIEHEN …"
 	elif g.safe and g.deck!=2 and v.length()<3.35:label="AUF DAS ZIEL SCHAUEN"
-	elif not g.safe and not g.hurdle.is_empty() and g.hurdle[0]+g.pos.z<10.:
-		var h:String=g.hurdle[1]
-		var dist:float=maxf(0,g.hurdle[0]+g.pos.z)
-		key=1 if h=="jump" else (2 if h in ["duck","duct"] else 0)
-		label=g.Course.LABELS[h]+"   /   "+str(ceili(dist))+" M"
-		urgent=dist<4.2
-		if h=="duct" and focus!=6:key=0
-		if h=="duct" and focus==6 and absf(g.pos.x-g.world.road(g.hurdle[0]))>1.36:
-			label="MITTIG AUSRICHTEN"
-			key=0
-		if h=="duck" and dist>5.8:
-			key=0
-		if h=="jump" and dist>4.2:
-			label="HINDERNIS   /   "+str(ceili(dist))+" M"
-			key=0
 	if label!="":
 		var tint:=ORANGE if urgent else (GREEN if g.safe else PAPER)
 		var message:String=label+("    ·    BEIDE "+("LINKS" if key==1 else "RECHTS") if key>0 else "")
 		var width:float=maxf(240.,BOLD.get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,25).x+55)
 		rect(720-width*.5,498,width,47,DARK)
 		txt(720,531,message,25,tint,true,1)
-		if g.panic>0:rect(720-width*.5,545,width*g.panic/2.22,5,ORANGE)
+		if g.panic>0:rect(720-width*.5,545,width*g.panic/g.panic_limit(),5,ORANGE)
 	if g.story_time>0 and g.panic<=0:
 		rect(266,146,908,91,DARK)
 		rect(266,146,3,91,ORANGE)
@@ -371,7 +383,8 @@ func _play():
 	if g.notice_time>0:txt(720,594,g.notice,23,ORANGE,true,1)
 	var readings:=["","ZWEITER KLICK …","SYNCHRON","ABBRUCH  /  KEINE AKTION","ZU SPÄT","ZIEL VERLOREN"]
 	var status:String=readings[hand]
-	if hand==0 and g.armed:status="480 MS"
+	if hand==0 and g.armed:status="%d MS"%g.window_ms()
+	if g.deck==0 and not g._unlocked(1):return
 	if status!="":
 		txt(720+shake.x,670+shake.y,status,22,color,true,1)
 	for i in 2:
@@ -380,15 +393,19 @@ func _play():
 		var accent:Color=ORANGE if tremor else (GREEN if hand==C.Result.MATCH else (ORANGE if i==0 else ICE))
 		rect(center.x-84,center.y-28,168,56,DARK)
 		rect(center.x-84,center.y+26,168,2,accent if vote!=0 else Color(MUTE,.52))
-		_mouse(center+Vector2(-59,0),vote,accent)
+		var held:bool=g.holds&(1<<i)!=0 and g._unlocked(2)
+		if vote==3 or (vote==0 and held):
+			txt(center.x-63,center.y+8,"↑" if vote==3 else "↓",28,accent)
+		else:_mouse(center+Vector2(-59,0),vote,accent)
 		txt(center.x-35,center.y-4,"01 KÖRPER" if i==0 else "02 BLICK",14,MUTE)
-		txt(center.x-35,center.y+18,["—","LINKS","RECHTS"][vote],21,accent if vote else PAPER,true)
+		txt(center.x-35,center.y+18,["TIEF" if held else "—","LINKS","RECHTS","SPRUNG"][vote],21,accent if vote or held else PAPER,true)
 	heartbeat(694+shake.x,718+shake.y,52,color if hand else MUTE,12. if hand else 6.)
 	if hand==C.Result.WAITING:
 		rect(520,754,400,4,Color(.05,.08,.08,.72))
 		rect(520,754,400*g.pact.remaining,4,ORANGE)
-	txt(45,751,(g.local_key(1) if g.mode=="local" else "L")+"   "+("SCHUSS" if g.armed else "SPRUNG"),18,PAPER,true)
-	txt(1395,751,("NACHLADEN" if g.armed else "DUCKEN / GREIFEN")+"   "+(g.local_key(2) if g.mode=="local" else "R"),18,PAPER,true,2)
+	if g.armed:
+		txt(45,751,(g.local_key(1) if g.mode=="local" else "L")+"   SCHUSS",18,PAPER,true)
+		txt(1395,751,"NACHLADEN   "+(g.local_key(2) if g.mode=="local" else "R"),18,PAPER,true,2)
 	if g.threat>.22:heartbeat(666,777,108,Color(ORANGE,g.threat),8+sin(time*12)*5)
 
 func _mouse(p:Vector2,vote:int,accent:Color):

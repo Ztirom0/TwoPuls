@@ -6,6 +6,8 @@ var sliding:Node3D
 var rain:GPUParticles3D
 var siren:OmniLight3D
 var moon:DirectionalLight3D
+var wreck_glow:OmniLight3D
+var watching:Node3D
 var trees:=[]
 
 func _ready():
@@ -23,6 +25,7 @@ func _ready():
 	_ground()
 	_vegetation()
 	_landmarks()
+	_accident()
 	_factory()
 	preload("res://scripts/course.gd").obstacles(self,0)
 	_flush()
@@ -252,6 +255,55 @@ func _landmarks():
 						limb(Vector3(0,y,0),trail(d+(j+1)*.87,s*2.12)-root.origin+Vector3.UP*y,.082,"steel")
 	root=Transform3D.IDENTITY
 
+func _accident():
+	root=Transform3D(Basis.from_euler(Vector3(-.072,-.53,.125)),trail(4.,-3.68))
+	for side in [-1,1]:
+		for z in [-.94,.18,1.33]:
+			box(Vector3(1.20*side,2.073,z),Vector3(.04,.57,.99),"steel")
+			box(Vector3(1.223*side,2.073,z),Vector3(.026,.475,.91),"dark")
+			for k in 5:pipe(Vector3(1.25*side,2.07,z+.17*(k-2)),.022,.5,"steel")
+		pipe(Vector3(1.23*side,1.,.04),.054,4.52,"brass",2)
+		for y in [1.32,1.89]:
+			box(Vector3(1.235*side,y,-.436),Vector3(.063,.067,.25),"steel")
+	for n in 5:
+		box(Vector3(1.255,1.5,.75+n*.085),Vector3(.028,.72,.027),"rust",Vector3(.57+randf_range(-.1,.1),0,0))
+	root=Transform3D(Basis(Vector3.UP,PI/2-.53),root*Vector3(1.24,1.299,-.21))
+	label(Vector3(0,0,.043),"WERK 07   /   TRANSPORT 02",.158,Color("282724"))
+	wreck_glow=light(Vector3(0,.92,.59),Color("ff3b16"),3.,5.)
+	wreck_glow.light_volumetric_fog_energy=2.2
+	root=Transform3D(Basis.from_euler(Vector3(.08,-.32,-.05)),trail(5.43,1.41))
+	box(Vector3(0,.17,0),Vector3(.62,.31,.48),"red")
+	box(Vector3(0,.33,0),Vector3(.64,.056,.5),"cloth")
+	for dim in [Vector3(.29,.076,.02),Vector3(.083,.24,.02)]:box(Vector3(0,.18,.25),dim,"wall")
+	for x in [-.21,.21]:box(Vector3(x,.26,.25),Vector3(.063,.11,.04),"brass")
+	for j in 17:
+		var p:=trail(rng.randf_range(3.,11.),rng.randf_range(.27,1.77))
+		root=Transform3D(Basis.from_euler(Vector3(.05,rng.randf_range(0.,6.),0)),p)
+		if j%3==0:
+			box(Vector3(0,.027,0),Vector3(.222,.008,.288),"cloth")
+			for i in 6:box(Vector3(.01,.033,.025*i-.09),Vector3(.14,.004,.006),"dark")
+		else:
+			pipe(Vector3(0,.042,0),.057,.18,"wall",1)
+			pipe(Vector3(.093,.042,0),.065,.047,"red",1)
+	for index in 27:
+		var d:=6.6+index*.47
+		root=Transform3D(Basis(Vector3.UP,sin(d*.52)*.64),trail(d,.71*sin(.46*d)+.13*(-1 if index%2 else 1)))
+		batch("s","dark",Vector3(0,.011,0),Vector3(.19,.035,.43))
+		for toe in 3:batch("s","rust",Vector3(-.078+toe*.078,.02,-.247),Vector3(.049,.03,.109))
+	root=Transform3D(Basis.IDENTITY,trail(10.3,1.62))
+	pipe(Vector3(0,.125,0),.064,.44,"red",1)
+	pipe(Vector3(.23,.125,0),.071,.18,"warm",1)
+	var flare_light:=light(Vector3(.25,.32,0),Color("ff3510"),3.65,5.25)
+	flare_light.light_volumetric_fog_energy=4.2
+	flickers.append([flare_light,3.8,1.8])
+	watching=group(self,trail(15.,-.9)+Vector3.UP*2.35)
+	for side in [-1,1]:
+		shape(watching,"s","eye",Vector3(.065*side,0,0),Vector3(.042,.024,.036))
+	shape(watching,"s","dark",Vector3(0,-.02,-.16),Vector3(.36,.44,.28))
+	shape(watching,"s","dark",Vector3(0,-.69,-.21),Vector3(.66,1.17,.43))
+	for side in [-1,1]:
+		shape(watching,"t","dark",Vector3(.4*side,-.96,-.3),Vector3(.109,1.44,.109),Vector3(0,0,side*.13))
+
 func _factory():
 	root=Transform3D(Basis.IDENTITY,Vector3(0,0,-FOREST_END))
 	box(Vector3(0,7,-8),Vector3(34,14,16),"brick")
@@ -332,5 +384,8 @@ func clear_line(a:Vector3,b:Vector3)->bool:
 func animate(t:float,player:Vector3,threat:float):
 	super.animate(t,player,threat)
 	siren.light_energy=8. if sin(t*6.9)>.36 else .34
+	wreck_glow.light_energy=3.1 if sin(t*6.9)>.43 else .27
+	watching.visible=player.z> -6.8 and not (sin(t*3.)>.993)
+	watching.rotation.z=.085*sin(t*1.6)
 	rain.position=player+Vector3.UP*5.2
 	rain.visible=env.volumetric_fog_enabled

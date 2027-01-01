@@ -8,6 +8,12 @@ func check(ok:bool,label:String):
 		errors+=1
 		printerr("FAIL ",label)
 
+func key(g,code:int,down:=true):
+	var e=InputEventKey.new()
+	e.keycode=code
+	e.pressed=down
+	g._input(e)
+
 func _initialize(): call_deferred("run")
 func run():
 	var c=preload("res://scripts/consensus.gd").new()
@@ -41,14 +47,48 @@ func run():
 	check(not g.checkpoints,"no checkpoints by default")
 	g.command("shared")
 	check(g.deck==0 and g.screen=="play","forest start")
+	key(g,KEY_SPACE)
+	key(g,KEY_ENTER)
+	check(g.jumps==0 and g.pact.state==0,"no early jump")
+	key(g,KEY_SHIFT)
+	key(g,KEY_CTRL)
+	check(not g.sliding,"no early slide")
+	key(g,KEY_SHIFT,false)
+	key(g,KEY_CTRL,false)
+	g.pos=g.world.trail(14.)
+	g._simulate(.02)
+	check(g.tutorial==1,"first jump taught")
+	key(g,KEY_SPACE)
+	key(g,KEY_SPACE)
+	check(g.jumps==0,"two jump presses from same role")
+	key(g,KEY_ENTER)
+	check(g.jumps>0,"joint space jump")
+	g.pos=g.world.trail(27.)
+	g._simulate(.02)
+	check(g.tutorial==0,"jump prompt removed")
+	g.pos=g.world.trail(51.)
+	g._simulate(.02)
+	check(g.tutorial==2,"first slide taught")
+	g.pos=g.world.trail(64.)
+	for j in 35:g._simulate(.03)
+	check(g.tutorial==0,"slide prompt removed")
+	key(g,KEY_SHIFT)
+	for i in 45:g._simulate(.034)
+	check(g.holds==1 and not g.sliding,"one shift never slides")
+	key(g,KEY_CTRL)
+	check(g.holds==3 and g.sliding,"second shift starts immediately")
+	for i in 60:g._simulate(.034)
+	check(g.sliding,"unlimited joint hold")
+	key(g,KEY_SHIFT,false)
+	check(not g.sliding and g.holds==2,"release first")
+	key(g,KEY_SHIFT)
+	key(g,KEY_CTRL,false)
+	check(not g.sliding and g.holds==1,"release second")
 	g._press(0,1)
 	g._press(1,2)
-	check(g.pact.state==3 and g.jumps==0 and g.slide_time==0,"mismatch does nothing")
-	g._press(0,1)
-	g._press(1,1)
-	check(g.jumps>0,"jump agreed")
+	check(g.pact.state==3 and g.jumps==0 and not g.sliding,"mismatch does nothing")
 	g._pause(true)
-	check(g.screen=="pause" and g.pact.state==0,"pause")
+	check(g.screen=="pause" and g.pact.state==0 and g.holds==0,"pause")
 	g._pause(false)
 	g._launch(1)
 	for i in 900:g._simulate(.033)
@@ -67,6 +107,12 @@ func run():
 	g._press(0,1)
 	g._press(1,1)
 	check(not g.safe and g.active,"lever starts chase")
+	var hp:int=g.vitality
+	check(g.scare>0 and g.panic==0,"scripted shock has no prompt")
+	g._press(0,1)
+	g._press(1,1)
+	for i in 50:g._simulate(.017)
+	check(g.vitality==hp and g.scare==0,"shock is harmless")
 	g.stun=0.
 	g.monster=g.pos+Vector3.BACK*.73
 	g._chase(.01)
@@ -86,10 +132,16 @@ func run():
 	g._launch(2)
 	g.pos=g.world.trail(14.)
 	g.hurdle=g.Course.HAZARDS[2][0]
-	g._press(0,2)
-	g._press(1,2)
+	g._hold(0,true)
+	g._hold(1,true)
 	for j in 900:g._simulate(.033)
 	check(g.safe and g.ducked and not g.active and g.screen=="play","first hatch locks safely")
+	g._hold(1,false)
+	g.movement=Vector2.UP
+	var still:Vector3=g.pos
+	g._simulate(.03)
+	check(g.pos.is_equal_approx(still) and not g.sliding,"release stops tunnel")
+	g.movement=Vector2.ZERO
 	g.pos=g.world.trail(43.6)
 	g._simulate(.016)
 	check(not g.safe and g.active and g.spacing>15,"chase resumes after duct")
@@ -117,8 +169,8 @@ func run():
 	g.movement=Vector2.UP
 	for j in 35:g._move(.016)
 	check(g.pos.z> -25. and g.stumble+g.feedback_cd>0,"log collision")
-	g._press(0,1)
-	g._press(1,1)
+	g._press(0,3)
+	g._press(1,3)
 	for j in 50:
 		g._simulate(.016)
 	check(g.pos.z< -25.,"jump over log")
@@ -134,15 +186,18 @@ func run():
 			g.yaw=0.
 			g.movement=Vector2.UP
 			g.jumps=0.
-			g.slide_time=0.
+			g.holds=0
+			g.sliding=false
 			for j in 12:g._move(.025)
 			check(-g.pos.z<shift,"blocked %d %s"%[index,h[1]])
 			g.stumble=0.
 			if h[1]=="duct":
 				g.pos=g.world.trail(shift-1.5)
 				g.pos.x=g.world.road(shift)
-				check(g._focus()==6,"duct alignment")
-				g._action(2,6)
+				g._hold(0,true)
+				g._move(.025)
+				check(g.climb==0,"one player cannot climb")
+				g._hold(1,true)
 				for k in 32:g._move(.025)
 				check(g.ducked and -g.pos.z>=shift,"duct climb")
 				g.ducked=false
@@ -159,6 +214,29 @@ func run():
 	x=g.pos.x
 	g._move(.05)
 	check(is_equal_approx(g.pos.x,x),"airborne over conveyor")
+	for level in 3:
+		g.difficulty=level
+		check(g.window_ms(3)==[1250,850,490][level],"jump timing")
+		check(g.window_ms(1)==[1500,1100,700][level],"action timing")
+	g.difficulty=1
+	g._launch(5)
+	var w=g.world
+	g.pos=Vector3(w.platforms[0][3].position.x,0,-w.platforms[0][1]+.3)
+	g.movement=Vector2.UP
+	var initial:int=g.vitality
+	for i in 70:g._simulate(.016)
+	check(g.vitality==initial-27 and g.falling,"short fall hurts")
+	g.movement=Vector2.ZERO
+	for i in 90:g._simulate(.016)
+	check(g.screen=="play" and not g.falling,"short fall recovered")
+	w.platform=1
+	g.pos=Vector3(w.platforms[1][3].position.x,0,-w.platforms[1][1]+.3)
+	g.movement=Vector2.UP
+	for i in 100:
+		if g.screen=="play":g._simulate(.016)
+	check(g.vitality==0 and g.screen=="dead" and g.fall_death,"long fall is lethal")
+	g.command("continue")
+	check(g.vitality==100 and g.deck==5,"fall restart")
 	g._launch(4)
 	g.pos=g.world.trail(7.)
 	g.pitch=-.21
@@ -182,6 +260,7 @@ func run():
 	g._input(motion)
 	check(g.yaw!=0 and g.pitch!=0,"guest camera")
 	g.mode="local"
+	g.pos=g.world.trail(60.)
 	g.layout="pads"
 	g.pads=[5,8]
 	g.pact.clear()
