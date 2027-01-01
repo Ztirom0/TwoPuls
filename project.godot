@@ -31,6 +31,10 @@ window/stretch/aspect="expand"
 
 steam_app_id=480
 
+[editor]
+
+import/use_multiple_threads=false
+
 [rendering]
 
 anti_aliasing/quality/msaa_3d=1

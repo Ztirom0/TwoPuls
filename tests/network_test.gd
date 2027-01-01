@@ -18,6 +18,11 @@ func _initialize():
 
 func run():
 	g=load("res://main.tscn").instantiate()
+	if not g.has_method("command"):
+		printerr("Game script not loaded. Check project import errors.")
+		g.free()
+		quit(1)
+		return
 	root.add_child(g)
 	g._change("lobby")
 	g.net.received.connect(func(packet):

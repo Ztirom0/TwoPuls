@@ -97,6 +97,11 @@ func classic():
 
 func go():
 	g=load("res://main.tscn").instantiate()
+	if not g.has_method("command"):
+		printerr("Game script not loaded. Check project import errors.")
+		g.free()
+		quit(1)
+		return
 	root.add_child(g)
 	await process_frame
 	g.set_process(false)

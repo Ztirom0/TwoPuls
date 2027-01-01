@@ -51,6 +51,11 @@ func run():
 			c.press(0,1,1,0,ms)
 			check(c.press(1,1,1,t,ms)==(1 if t<=ms else 0),"window %d, lag %d" % [ms,t])
 	var g=load("res://main.tscn").instantiate()
+	if not g.has_method("command"):
+		printerr("Game script not loaded. Check project import errors.")
+		g.free()
+		quit(1)
+		return
 	root.add_child(g)
 	await process_frame
 	g.set_process(false)
